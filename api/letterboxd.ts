@@ -1,5 +1,5 @@
-import {Query} from './query'
-import {NoResultReason, Result} from './result'
+import type {Query} from './query'
+import {NoResultReason, type Result} from './result.ts'
 import * as cheerio from 'cheerio'
 
 export async function fetchFilm(query: Query): Promise<Result> {
@@ -21,139 +21,104 @@ export async function fetchFilm(query: Query): Promise<Result> {
 		}))
 }
 
-/**
- * todo:
- * 	- support actor/director lookups
- * 	- support ignore options
- * 	- support intersection
- */
+const origin = 'https://letterboxd.com'
+
+// TODO: support ignore options and intersection.
 export async function findFilm(query: Query): Promise<Result> {
-	if (query.lists.length == 0) {
-		return buildError(NoResultReason.UNKNOWN)
-	}
+	if (!query.lists.length) return buildError(NoResultReason.UNKNOWN)
 
-	// note: this trick only works if unioning the lists together
-	const list = pickRandom(query.lists)
+	const list = query.lists[Math.floor(Math.random() * query.lists.length)]
+	const url = shuffleUrl(list)
+	if (!url) return buildError(NoResultReason.UNKNOWN)
 
-	const letterboxdUrl = (looksLikeUserList(list))
-		? urlFromUserList(list)
-		: urlFromUsername(list)
-
+	const signal = AbortSignal.timeout(10_000)
 	try {
-		const response = await fetch(letterboxdUrl)
-
+		const response = await fetch(url, {signal})
 		if (!response.ok) {
-			console.error(`Error fetching ${letterboxdUrl}: ${response.status} ${response.statusText}`)
-			return buildError(NoResultReason.UNKNOWN)
+			console.error(`Error fetching ${url}: ${response.status}`)
+			switch (response.status) {
+				case 403: return buildError(NoResultReason.ACCESS_DENIED)
+				case 404: return buildError(NoResultReason.UNKNOWN)
+				case 429: return buildError(NoResultReason.RATE_LIMITED)
+				default: return buildError(NoResultReason.UNAVAILABLE)
+			}
 		}
-
-		return await response.text()
-			.then(cheerio.load) // parse into virtual DOM
-			.then(extractFilmData)
-			.then(buildResult)
+		return extractFilmData(cheerio.load(await response.text()))
 	}
 	catch (error) {
-		console.error(`An error occurred:`, error)
-		return buildError(NoResultReason.TIMED_OUT)
-	}	
-}
-
-/**
- * Parses out the film data of the first film in the poster grid. Expects markup like:
- * ```
- * <div class="poster-grid">
- *     <ul>
- *         <li class="tooltip griditem" data-original-title="The Spirit of the Beehive (1973)">
- *             <div
- *                 class="react-component"
- *                 data-component-class="LazyPoster"
- *                 data-request-poster-metadata="true"
- *                 data-likeable="true"
- *                 data-watchable="true"
- *                 data-rateable="true"
- *                 data-image-width="150"
- *                 data-image-height="225"
- *                 data-item-name="The Spirit of the Beehive (1973)"
- *                 data-item-slug="the-spirit-of-the-beehive"
- *                 data-item-link="/film/the-spirit-of-the-beehive/"
- *                 data-item-full-display-name="The Spirit of the Beehive (1973)"
- *                 data-film-id="49296"
- *                 data-empty-poster-src="https://s.ltrbxd.com/static/img/empty-poster-150-DtnLDE3k.png"
- *                 data-is-linked="true"
- *                 data-target-link="/film/the-spirit-of-the-beehive/"
- *                 data-details-endpoint="/film/the-spirit-of-the-beehive/json/"
- *                 data-show-menu="true"
- *                 data-hide-tooltip="true"
- *             >
- *             </div>
- *         </li>
- *         ...
- *     </ul>
- * </div>
- * ```
- */
-function extractFilmData(queryDocument: cheerio.CheerioAPI) {
-	const data = queryDocument('.poster-grid li div').attr()
-	return {
-		slug: data['data-item-slug'],
-		name: data['data-item-full-display-name'],
-		id: data['data-film-id'],
+		console.error(`Error reading ${url}`, error)
+		return buildError(signal.aborted ? NoResultReason.TIMED_OUT : NoResultReason.UNAVAILABLE)
 	}
 }
 
-function buildResult(film: ReturnType<typeof extractFilmData>): Result {
-	return {
-		status: 'success',
-		title: film.name,
-		url: `https://letterboxd.com/film/${film.slug}`,
-		img: buildImageUrl(film),
+function shuffleUrl(list: string): URL | undefined {
+	const parts = list.replace(/\/$/, '').split('/')
+	if (!parts.every(part => /^[\w-]+$/.test(part))) return
+
+	const [user, slug] = parts
+	if (parts.length === 1) parts.push('watchlist')
+	else if (parts.length === 2) {
+		if (user !== 'actor' && user !== 'director' && slug !== 'watchlist') {
+			parts.splice(1, 0, 'list')
+		}
 	}
+	else if (parts.length !== 3 || slug !== 'list') return
+
+	return new URL(`/${parts.join('/')}/by/shuffle/`, origin)
 }
 
-function buildImageUrl({slug, id}: ReturnType<typeof extractFilmData>) {
-	// NOTE: there is a bug where sometimes the poster doesn't load. This is (often)
-	// because the slug used in the film url differs slightly from the one used on
-	// the image. For example:
-	// - https://a.ltrbxd.com/resized/film-poster/8/9/8/0/6/6/898066-close-your-eyes-0-460-0-690-crop.jpg
-	// - https://a.ltrbxd.com/resized/film-poster/8/9/8/0/6/6/898066-close-your-eyes-2023-0-460-0-690-crop.jpg
-	//
-	// The first one works (is Letterboxd's) but drops the `2023` from the films
-	// slug. The second one is how we would generate the url and does not work.
-	// I can't find any data on the page that reveals what this data is, and the
-	// images are now all lazy loaded. Perhaps we could try cutting off the year
-	// if the inital image 404s?
-	return `https://a.ltrbxd.com/resized/film-poster/${id.split('').join('/')}/${id}-${slug}-0-460-0-690-crop.jpg`
-}
+function extractFilmData($: cheerio.CheerioAPI): Result {
+	// The share dialog also contains a .poster-list preview. Only read list entries.
+	const containers = $('.poster-grid, ul.poster-list, ol.poster-list')
+	const entries = containers.find('li')
+	const films = []
+	for (const element of entries.find('[data-item-slug], [data-item-link]').toArray()) {
+		const data = element.attribs
+		const title = data['data-item-full-display-name']?.trim() || data['data-item-name']?.trim()
+		const slug = data['data-item-link']?.match(/^\/film\/([\w-]+)\/?$/)?.[1] ?? data['data-item-slug']
+		if (!title || !slug || !/^[\w-]+$/.test(slug)) continue
 
-/**
- * Gets a random item from the given list.
- */
-function pickRandom<T>(options: T[]): T {
-	if (options.length == 1) {
-		return options[0]
+		films.push({title, slug, data})
 	}
-	return options[Math.floor(Math.random() * options.length)]
+
+	// Filmographies can be in a fixed order even when requesting a shuffle.
+	if (films.length) {
+		const {title, slug, data} = films[Math.floor(Math.random() * films.length)]
+		const id = posterId(data)
+		return {
+			status: 'success',
+			title,
+			url: `${origin}/film/${slug}/`,
+			img: id
+				? `https://a.ltrbxd.com/resized/film-poster/${id.split('').join('/')}/${id}-${slug}-0-460-0-690-crop.jpg`
+				: '/noimagefound.jpg',
+		}
+	}
+
+	if (containers.length && !entries.length) {
+		return buildError(NoResultReason.UNKNOWN)
+	}
+	console.error('No recognizable Letterboxd film entries')
+	return buildError(NoResultReason.UNAVAILABLE)
 }
 
-/**
- * Whether the given list entry looks like a user-created list (rather than
- * a watchlist). Like `qjack/my-list`, etc.
- */
-function looksLikeUserList(list: string) {
-	return list.includes('/')
-}
+// LazyPoster now identifies films with a JSON uid such as "film:32626".
+// A missing or malformed poster must never invalidate the film itself.
+function posterId(data: Record<string, string>): string | undefined {
+	if (/^\d+$/.test(data['data-film-id'])) return data['data-film-id']
 
-function urlFromUsername(user: string): URL {
-	return new URL(`https://letterboxd.com/${user}/watchlist/by/shuffle/`)
-}
-
-function urlFromUserList(listId: string): URL {
-	// allows you to enter `qjack/my-list` or `qjack/list/my-list`
-	const slug = listId.includes('/list/')
-		? listId
-		: listId.replace('/', '/list/')
-
-	return new URL(`https://letterboxd.com/${slug}/by/shuffle/`)
+	for (const key of ['data-postered-identifier', 'data-resolvable-poster-path']) {
+		if (!data[key]) continue
+		try {
+			const value = JSON.parse(data[key])
+			const uid = value?.uid ?? value?.postered?.uid
+			const match = typeof uid === 'string' && /^film:(\d+)$/.exec(uid)
+			if (match) return match[1]
+		}
+		catch {
+			// Try the other representation if available.
+		}
+	}
 }
 
 function buildError(reason: NoResultReason): Result {

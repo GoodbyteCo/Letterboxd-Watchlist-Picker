@@ -5,7 +5,7 @@ interface Props {
 	reason: NoResultReason
 }
 
-function explaination(reason: NoResultReason) {
+function explanation(reason: NoResultReason) {
 	switch (reason) {
 		case NoResultReason.ALL_IGNORED: return `
 			There were no films found in that list. It may be
@@ -16,8 +16,17 @@ function explaination(reason: NoResultReason) {
 			The intersection between those two lists is empty.
 		`
 		case NoResultReason.TIMED_OUT: return `
-			Sorry your list was too powerful and we timed out. Try 
-			another list.
+			Letterboxd took too long to respond. Please try again.
+		`
+		case NoResultReason.UNAVAILABLE: return `
+			We couldn't read the list from Letterboxd. Please try again later.
+		`
+		case NoResultReason.ACCESS_DENIED: return `
+			Letterboxd denied access to this list. It may be private, or
+			Letterboxd may be restricting requests from our server.
+		`
+		case NoResultReason.RATE_LIMITED: return `
+			Letterboxd is limiting requests from our server. Please try again later.
 		`
 		default: return `
 			Sorry, that watchlist is empty, private, or doesn't
@@ -26,10 +35,16 @@ function explaination(reason: NoResultReason) {
 }
 
 const {reason} = Astro.props
+const unavailable = [
+	NoResultReason.UNAVAILABLE,
+	NoResultReason.TIMED_OUT,
+	NoResultReason.ACCESS_DENIED,
+	NoResultReason.RATE_LIMITED,
+].includes(reason)
 ---
 
-<h2>Nothing Found</h2>
-<p>{explaination(reason)}</p>
+<h2>{unavailable ? 'Search unavailable' : 'Nothing Found'}</h2>
+<p>{explanation(reason)}</p>
 <img
 	width="250"
 	src="/poe.gif"

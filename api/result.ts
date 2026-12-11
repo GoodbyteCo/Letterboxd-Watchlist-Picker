@@ -20,6 +20,9 @@ export enum NoResultReason {
 	ALL_IGNORED,
 	TIMED_OUT,
 	UNKNOWN,
+	UNAVAILABLE,
+	ACCESS_DENIED,
+	RATE_LIMITED,
 }
 
 export function isNoResult(result: Result): result is NoResult {

@@ -1,5 +1,5 @@
 ---
-import {Query} from '../../api/query'
+import {key, type Query} from '../../api/query'
 
 interface Props {
 	query: Query
@@ -10,6 +10,8 @@ const request = {
 	headers: {'Content-Type': 'application/json'},
 	body: JSON.stringify(Astro.props.query),
 }
+const fallback = new URLSearchParams(Astro.url.search)
+fallback.set(key.no_javascript, 'true')
 ---
 
 <section aria-busy="true" aria-live="polite" id="results">
@@ -34,21 +36,31 @@ const request = {
 			Choose that one! I give you permission.
 		</p>
 	</div>
+	<div id="request-error" hidden>
+		<h2>We couldn't load your result</h2>
+		<p><a href={`?${fallback}`}>Try the server-rendered version</a></p>
+	</div>
 </section>
 
 <script define:vars={{request}}>
-	document.addEventListener('DOMContentLoaded', () => {
-
+	document.addEventListener('DOMContentLoaded', async () => {
 		const target = document.getElementById('results')
 		document.body.classList.add('loading')
-		
-		fetch('/get-film', request)
-			.then(res => res.text())
-			.then(html => target.innerHTML = html)
-			.then(() => document.body.classList.remove('loading'))
-			.then(() => document.body.classList.add('loaded'))
-			.finally(() => target.setAttribute('aria-busy', 'false'))
-    })
+		try {
+			const response = await fetch('/get-film', {...request, signal: AbortSignal.timeout(20_000)})
+			if (!response.ok) throw new Error(`Search failed (${response.status})`)
+			target.innerHTML = await response.text()
+		}
+		catch (error) {
+			console.error(error)
+			document.getElementById('loading').hidden = true
+			document.getElementById('request-error').hidden = false
+		}
+		finally {
+			document.body.classList.replace('loading', 'loaded')
+			target.setAttribute('aria-busy', 'false')
+		}
+	})
 </script>
 
 <style>
