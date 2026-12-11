@@ -43,6 +43,23 @@ fallback.set(key.no_javascript, 'true')
 </section>
 
 <script define:vars={{request}}>
+	// Reveal a single decoded image. The title stays usable even on slow connections.
+	async function revealPoster(poster) {
+		poster.dataset.loading = ''
+		try {
+			await poster.decode()
+		}
+		catch {
+			if (poster.getAttribute('src') !== '/noimagefound.jpg') {
+				poster.src = '/noimagefound.jpg'
+				await poster.decode().catch(() => {}) // Leave alt text if the fallback also fails.
+			}
+		}
+		finally {
+			delete poster.dataset.loading
+		}
+	}
+
 	document.addEventListener('DOMContentLoaded', async () => {
 		const target = document.getElementById('results')
 		document.body.classList.add('loading')
@@ -50,6 +67,8 @@ fallback.set(key.no_javascript, 'true')
 			const response = await fetch('/get-film', {...request, signal: AbortSignal.timeout(20_000)})
 			if (!response.ok) throw new Error(`Search failed (${response.status})`)
 			target.innerHTML = await response.text()
+			const poster = target.querySelector('.poster img')
+			if (poster) revealPoster(poster)
 		}
 		catch (error) {
 			console.error(error)
