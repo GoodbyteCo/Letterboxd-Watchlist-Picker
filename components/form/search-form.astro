@@ -11,6 +11,8 @@ interface Props {
 }
 
 const {query} = Astro.props
+// Re-enable once the scraper supports combining lists and filtering films.
+const showAdvancedOptions = false
 ---
 
 <form>
@@ -31,28 +33,30 @@ const {query} = Astro.props
 		</label>
 		<input type="submit" value="Submit">
 	</section>
-	<br/>
-	<details>
-		<summary>Advanced Options</summary>
-		<CombineOptions
-			legend="Combine by:"
-			name={key.intersect}
-			value={query.intersect}
-		/>
-		<CheckboxGroup
-			legend="Do not include:"
-			name={key.ignore}
-			selected={query.ignore}
-			options={{
-				"Unreleased films": MovieType.unreleased,
-				"Short films": MovieType.shorts,
-				"Feature-length films": MovieType.feature,
-			}}
-		/>
-		<NoJavascriptToggle
-			name={key.no_javascript}
-		/>
-	</details>
+	<NoJavascriptToggle name={key.no_javascript}/>
+	{showAdvancedOptions && (
+		<>
+			<br/>
+			<details>
+				<summary>Advanced Options</summary>
+				<CombineOptions
+					legend="Combine by:"
+					name={key.intersect}
+					value={query.intersect}
+				/>
+				<CheckboxGroup
+					legend="Do not include:"
+					name={key.ignore}
+					selected={query.ignore}
+					options={{
+						"Unreleased films": MovieType.unreleased,
+						"Short films": MovieType.shorts,
+						"Feature-length films": MovieType.feature,
+					}}
+				/>
+			</details>
+		</>
+	)}
 </form>
 
 <style>
