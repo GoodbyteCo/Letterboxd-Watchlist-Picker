@@ -7,7 +7,6 @@
 # Letterboxd Watchlist Picker (Web App)
 
 [[Frequently asked questions](#frequently-asked-questions)]
-[[Operational notes](#operational-notes)]
 [[Credits](#credits)]
 
 A simple website that gives you a random film off your watchlist (or any list).
@@ -109,10 +108,7 @@ will work, just the picture of the film will not fill in), run:
 bun run dev
 ```
 
-
-## Operational notes
-
-The status of the site can be checked on [the public dashboard](https://watchlistpicker.checklyhq.com/).
+## Credits
 
 Watchlist Picker is a [Goodbyte](https://goodbyte.ca) project. Development by
 [Quinn Pollock](https://github.com/HoloPollock) and [Jack Guinane](https://github.com/qjack001).
