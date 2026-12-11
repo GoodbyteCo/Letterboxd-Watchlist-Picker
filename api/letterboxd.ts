@@ -28,22 +28,19 @@ export async function findFilm(query: Query): Promise<Result> {
 	if (!query.lists.length) return buildError(NoResultReason.UNKNOWN)
 
 	const list = query.lists[Math.floor(Math.random() * query.lists.length)]
-	const url = shuffleUrl(list)
+	const url = listUrl(list)
 	if (!url) return buildError(NoResultReason.UNKNOWN)
 
 	const signal = AbortSignal.timeout(10_000)
 	try {
-		const response = await fetch(url, {signal})
-		if (!response.ok) {
-			console.error(`Error fetching ${url}: ${response.status}`)
-			switch (response.status) {
-				case 403: return buildError(NoResultReason.ACCESS_DENIED)
-				case 404: return buildError(NoResultReason.UNKNOWN)
-				case 429: return buildError(NoResultReason.RATE_LIMITED)
-				default: return buildError(NoResultReason.UNAVAILABLE)
-			}
-		}
-		return extractFilmData(cheerio.load(await response.text()))
+		const first = await fetchPage(url, signal)
+		if (typeof first !== 'function') return buildError(first)
+
+		const page = pickPage(first)
+		if (page === 1) return extractFilmData(first)
+
+		const selected = await fetchPage(new URL(`page/${page}/`, url), signal)
+		return typeof selected === 'function' ? extractFilmData(selected) : buildError(selected)
 	}
 	catch (error) {
 		console.error(`Error reading ${url}`, error)
@@ -51,7 +48,49 @@ export async function findFilm(query: Query): Promise<Result> {
 	}
 }
 
-function shuffleUrl(list: string): URL | undefined {
+async function fetchPage(url: URL, signal: AbortSignal): Promise<cheerio.CheerioAPI | NoResultReason> {
+	const response = await fetch(url, {
+		signal,
+		headers: {
+			'User-Agent': 'WatchlistPicker (+https://watchlistpicker.com)',
+			'Accept': 'text/html',
+		},
+	})
+	if (response.ok) return cheerio.load(await response.text())
+
+	// Record only diagnostic headers. Never log cookies or the response body.
+	console.error('Letterboxd request failed', {
+		status: response.status,
+		server: response.headers.get('server'),
+		mitigation: response.headers.get('cf-mitigated'),
+		ray: response.headers.get('cf-ray'),
+		retryAfter: response.headers.get('retry-after'),
+	})
+	switch (response.status) {
+		case 403: return NoResultReason.ACCESS_DENIED
+		case 404: return NoResultReason.UNKNOWN
+		case 429: return NoResultReason.RATE_LIMITED
+		default: return NoResultReason.UNAVAILABLE
+	}
+}
+
+// Use ordinary list pages. Letterboxd excludes sorted /by/ paths in robots.txt.
+// Weight the last page by its actual size when the total is available.
+function pickPage($: cheerio.CheerioAPI): number {
+	const last = Number($('.paginate-page a').last().text().trim())
+	if (!Number.isSafeInteger(last) || last < 2) return 1
+
+	const size = $(containersSelector).find('li').length
+	const description = $('meta[name="description"]').attr('content')
+	const total = Number($('.js-watchlist-content').attr('data-num-entries')
+		?? description?.match(/^A list of ([\d,]+) films/)?.[1].replaceAll(',', ''))
+	if (size && Math.ceil(total / size) === last) {
+		return Math.floor(Math.random() * total / size) + 1
+	}
+	return Math.floor(Math.random() * last) + 1
+}
+
+function listUrl(list: string): URL | undefined {
 	const parts = list.replace(/\/$/, '').split('/')
 	if (!parts.every(part => /^[\w-]+$/.test(part))) return
 
@@ -64,12 +103,14 @@ function shuffleUrl(list: string): URL | undefined {
 	}
 	else if (parts.length !== 3 || slug !== 'list') return
 
-	return new URL(`/${parts.join('/')}/by/shuffle/`, origin)
+	return new URL(`/${parts.join('/')}/`, origin)
 }
+
+const containersSelector = '.poster-grid, ul.poster-list, ol.poster-list'
 
 function extractFilmData($: cheerio.CheerioAPI): Result {
 	// The share dialog also contains a .poster-list preview. Only read list entries.
-	const containers = $('.poster-grid, ul.poster-list, ol.poster-list')
+	const containers = $(containersSelector)
 	const entries = containers.find('li')
 	const films = []
 	for (const element of entries.find('[data-item-slug], [data-item-link]').toArray()) {
@@ -81,7 +122,6 @@ function extractFilmData($: cheerio.CheerioAPI): Result {
 		films.push({title, slug, data})
 	}
 
-	// Filmographies can be in a fixed order even when requesting a shuffle.
 	if (films.length) {
 		const {title, slug, data} = films[Math.floor(Math.random() * films.length)]
 		const id = posterId(data)
