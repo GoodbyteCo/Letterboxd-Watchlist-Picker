@@ -47,12 +47,17 @@ fallback.set(key.no_javascript, 'true')
 	async function revealPoster(poster) {
 		poster.dataset.loading = ''
 		try {
-			await poster.decode()
-		}
-		catch {
-			if (poster.getAttribute('src') !== '/noimagefound.jpg') {
-				poster.src = '/noimagefound.jpg'
-				await poster.decode().catch(() => {}) // Leave alt text if the fallback also fails.
+			const initial = poster.getAttribute('src')
+			for (const src of [initial, poster.dataset.retry, '/noimagefound.jpg']) {
+				if (!src) continue
+				if (src !== initial) poster.src = src
+				try {
+					await poster.decode()
+					return
+				}
+				catch {
+					if (poster.complete && poster.naturalWidth) return
+				}
 			}
 		}
 		finally {

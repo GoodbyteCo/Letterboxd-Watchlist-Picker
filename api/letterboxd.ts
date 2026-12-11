@@ -22,6 +22,10 @@ export async function fetchFilm(query: Query): Promise<Result> {
 }
 
 const origin = 'https://letterboxd.com'
+const headers = {
+	'User-Agent': 'WatchlistPicker (+https://watchlistpicker.com)',
+	'Accept': 'text/html',
+}
 
 // TODO: support ignore options and intersection.
 export async function findFilm(query: Query): Promise<Result> {
@@ -49,13 +53,7 @@ export async function findFilm(query: Query): Promise<Result> {
 }
 
 async function fetchPage(url: URL, signal: AbortSignal): Promise<cheerio.CheerioAPI | NoResultReason> {
-	const response = await fetch(url, {
-		signal,
-		headers: {
-			'User-Agent': 'WatchlistPicker (+https://watchlistpicker.com)',
-			'Accept': 'text/html',
-		},
-	})
+	const response = await fetch(url, {signal, headers})
 	if (response.ok) return cheerio.load(await response.text())
 
 	// Record only diagnostic headers. Never log cookies or the response body.
@@ -125,13 +123,15 @@ function extractFilmData($: cheerio.CheerioAPI): Result {
 	if (films.length) {
 		const {title, slug, data} = films[Math.floor(Math.random() * films.length)]
 		const id = posterId(data)
+		const posterLookup = `/poster/${slug}`
 		return {
 			status: 'success',
 			title,
 			url: `${origin}/film/${slug}/`,
+			posterLookup,
 			img: id
 				? `https://a.ltrbxd.com/resized/film-poster/${id.split('').join('/')}/${id}-${slug}-0-460-0-690-crop.jpg`
-				: '/noimagefound.jpg',
+				: posterLookup,
 		}
 	}
 
@@ -140,6 +140,34 @@ function extractFilmData($: cheerio.CheerioAPI): Result {
 	}
 	console.error('No recognizable Letterboxd film entries')
 	return buildError(NoResultReason.UNAVAILABLE)
+}
+
+// A film's slug can change independently of its poster filename. The film
+// page's Movie JSON-LD has the published poster, while og:image is a backdrop.
+export async function publishedPoster(slug: string): Promise<string | undefined> {
+	if (!/^[\w-]+$/.test(slug)) return
+
+	const url = `${origin}/film/${slug}/`
+	const response = await fetch(url, {headers, signal: AbortSignal.timeout(4000), redirect: 'error'})
+	if (!response.ok) return
+
+	const $ = cheerio.load(await response.text())
+	for (const script of $('script[type="application/ld+json"]').toArray()) {
+		try {
+			const json = $(script).text().trim()
+				.replace(/^\/\*\s*<!\[CDATA\[\s*\*\//, '')
+				.replace(/\/\*\s*\]\]>\s*\*\/$/, '')
+			const movie = JSON.parse(json)
+			if (movie['@type'] !== 'Movie' || movie.url !== url || typeof movie.image !== 'string') continue
+
+			const image = new URL(movie.image)
+			if (image.origin === 'https://a.ltrbxd.com' && image.pathname.startsWith('/resized/')
+				&& !image.username && !image.password) return image.href
+		}
+		catch {
+			// Unrelated or malformed structured data may precede the movie.
+		}
+	}
 }
 
 // LazyPoster now identifies films with a JSON uid such as "film:32626".

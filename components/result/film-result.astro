@@ -3,14 +3,19 @@ interface Props {
 	title: string
 	url: string
 	img: string
+	posterLookup?: string
+	noJS: boolean
 }
 
-const {title, url, img} = Astro.props
+const {title, url, img, posterLookup, noJS} = Astro.props
+// Without JavaScript there is no decode error handler to retry a guessed URL.
+const src = noJS && posterLookup ? posterLookup : img
 ---
 
 <div class="result">
 	<a class="poster" href={url}>
-		<img src={img} width="230" height="345" alt={`Film poster for ${title}`} decoding="async"/>
+		<img src={src} data-retry={src !== posterLookup ? posterLookup : undefined}
+			width="230" height="345" alt={`Film poster for ${title}`} decoding="async"/>
 	</a>
 	<p>
 		You should watch <a href={url}><b>{title}</b></a>

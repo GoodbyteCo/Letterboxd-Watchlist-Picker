@@ -6,6 +6,7 @@ interface MovieResult {
 	title: string
 	url: string
 	img: string
+	posterLookup?: string
 }
 
 interface NoResult {

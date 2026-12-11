@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {findFilm} from '../api/letterboxd.ts'
 import {NoResultReason} from '../api/result.ts'
+import {GET as getPoster} from '../pages/poster/[slug].ts'
 
 const grid = html => `<div class="poster-grid"><ul><li>${html}</li></ul></div>`
 const poster = attrs => `<div class="react-component" data-component-class="LazyPoster"
@@ -24,6 +25,7 @@ test('watchlist uses the HTML-encoded LazyPoster uid', async t => {
 		title: 'Ratcatcher (1999)',
 		url: 'https://letterboxd.com/film/ratcatcher/',
 		img: image,
+		posterLookup: '/poster/ratcatcher',
 	})
 })
 
@@ -49,12 +51,71 @@ for (const list of ['actor/brad-pitt', 'director/miranda-july']) {
 	})
 }
 
-test('missing poster metadata still produces a usable film', async t => {
+test('missing poster metadata uses the film page lookup directly', async t => {
 	const {result} = await lookup(t, grid('<div data-item-name="A &amp; B" data-item-link="/film/a-b/"></div>'))
 	assert.equal(result.title, 'A & B')
 	assert.equal(result.url, 'https://letterboxd.com/film/a-b/')
-	assert.equal(result.img, '/noimagefound.jpg')
+	assert.equal(result.img, '/poster/a-b')
 })
+
+const slug = 'the-woman-in-the-window-2021'
+const film = `https://letterboxd.com/film/${slug}/`
+const published = 'https://a.ltrbxd.com/resized/film-poster/4/5/0/1/6/4/450164-the-woman-in-the-window-0-600-0-900-crop.jpg?v=380253d297'
+const filmPage = (image, url = film) => `
+	<meta property="og:image" content="https://a.ltrbxd.com/resized/backdrop.jpg">
+	<script type="application/ld+json">invalid</script>
+	<script type="application/ld+json">
+	/* <![CDATA[ */
+	${JSON.stringify({'@type': 'Movie', url, image})}
+	/* ]]> */
+	</script>`
+
+test('a slug with a year can recover the actual yearless poster without picking again', async t => {
+	const html = grid(`<div data-item-name="The Woman in the Window (2021)"
+		data-item-link="/film/${slug}/" data-postered-identifier='{"uid":"film:450164"}'></div>`)
+	const fetch = t.mock.method(globalThis, 'fetch', async url =>
+		new Response(String(url) === film ? filmPage(published) : html))
+	const result = await findFilm({lists: ['holopollock']})
+	assert.equal(result.url, film)
+	assert.equal(result.posterLookup, `/poster/${slug}`)
+	assert.equal(fetch.mock.callCount(), 1, 'the initial pick needs no film-page lookup')
+	const response = await getPoster({params: {slug}})
+	assert.equal(fetch.mock.calls[1].arguments[0], film)
+	assert.equal(response.status, 302)
+	assert.equal(response.headers.get('location'), published)
+	assert.match(response.headers.get('cache-control'), /s-maxage=/)
+})
+
+test('accepts a custom upload whose filename is unrelated to the slug', async t => {
+	const url = 'https://a.ltrbxd.com/resized/sm/upload/vx/5o/vx/ap/6N5uAsBZGoqUzeaZbgamQmfm6Tw-0-600-0-900-crop.jpg?v=49c5214cee'
+	t.mock.method(globalThis, 'fetch', async () => new Response(filmPage(url)))
+	const response = await getPoster({params: {slug}})
+	assert.equal(response.headers.get('location'), url)
+})
+
+test('poster lookup rejects invalid film paths before making a request', async t => {
+	const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(''))
+	for (const slug of ['../watchlist', 'film?x', 'https://example.com', '']) {
+		const response = await getPoster({params: {slug}})
+		assert.equal(response.headers.get('location'), '/noimagefound.jpg')
+	}
+	assert.equal(fetch.mock.callCount(), 0)
+})
+
+for (const [name, reply] of [
+	['missing artwork', () => new Response(filmPage(undefined))],
+	['untrusted host', () => new Response(filmPage('https://a.ltrbxd.com.example.com/resized/test.jpg'))],
+	['different movie', () => new Response(filmPage(published, 'https://letterboxd.com/film/scream/'))],
+	['blocked film page', () => new Response('', {status: 403})],
+	['poster timeout', () => { throw new Error('Timed out') }],
+]) {
+	test(`${name} uses the local placeholder without caching the failure`, async t => {
+		t.mock.method(globalThis, 'fetch', async () => reply())
+		const response = await getPoster({params: {slug}})
+		assert.equal(response.headers.get('location'), '/noimagefound.jpg')
+		assert.equal(response.headers.get('cache-control'), 'no-store')
+	})
+}
 
 test('selects among valid entries even if the page order is fixed', async t => {
 	t.mock.method(Math, 'random', () => 0.99)
