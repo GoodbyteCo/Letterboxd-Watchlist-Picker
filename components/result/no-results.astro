@@ -30,6 +30,9 @@ function explanation(reason: NoResultReason) {
 			Letterboxd denied access to this list. It may be private, or
 			Letterboxd may be restricting requests from our server.
 		`
+		case NoResultReason.BUSY: return `
+			Watchlist Picker is busy. Please try again in a few seconds.
+		`
 		case NoResultReason.RATE_LIMITED: return `
 			Letterboxd is limiting requests from our server. Please try again later.
 		`
@@ -46,6 +49,7 @@ const unavailable = [
 	NoResultReason.TIMED_OUT,
 	NoResultReason.ACCESS_DENIED,
 	NoResultReason.RATE_LIMITED,
+	NoResultReason.BUSY,
 ].includes(reason)
 ---
 

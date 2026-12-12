@@ -2,6 +2,7 @@ import type {Query} from './query'
 import {NoResultReason, type Result} from './result.ts'
 import {MovieType} from './movie-types.ts'
 import {filmDetails} from './film-details.ts'
+import {readHtml, SearchError} from './letterboxd-requests.ts'
 import * as cheerio from 'cheerio/slim'
 
 export async function fetchFilm(query: Query): Promise<Result> {
@@ -24,10 +25,6 @@ export async function fetchFilm(query: Query): Promise<Result> {
 }
 
 const origin = 'https://letterboxd.com'
-const headers = {
-	'User-Agent': 'WatchlistPicker (+https://watchlistpicker.com)',
-	'Accept': 'text/html',
-}
 
 interface Film {
 	title: string
@@ -39,12 +36,6 @@ interface Film {
 const maxPages = 96
 const maxDetails = 32
 const concurrency = 4
-
-class SearchError extends Error {
-	constructor(readonly reason: NoResultReason) {
-		super(NoResultReason[reason])
-	}
-}
 
 export async function findFilm(query: Query): Promise<Result> {
 	const {lists, ignore = [], intersect = false} = query
@@ -138,7 +129,7 @@ export async function findFilm(query: Query): Promise<Result> {
 	}
 	catch (error) {
 		if (error instanceof SearchError) {
-			return buildError(error.reason)
+			return buildError(error.reason, error.retryAfter)
 		}
 		return buildError(deadline.aborted ? NoResultReason.TIMED_OUT : NoResultReason.UNAVAILABLE)
 	}
@@ -304,25 +295,7 @@ async function* candidatePages(urls: string[], intersect: boolean, signal: Abort
 }
 
 async function fetchPage(url: URL, signal: AbortSignal): Promise<cheerio.CheerioAPI> {
-	const response = await fetch(url, {signal, headers})
-	if (response.ok) {
-		return cheerio.load(await response.text())
-	}
-
-	// Record only diagnostic headers. Never log cookies or the response body.
-	console.error('Letterboxd request failed', {
-		status: response.status,
-		server: response.headers.get('server'),
-		mitigation: response.headers.get('cf-mitigated'),
-		ray: response.headers.get('cf-ray'),
-		retryAfter: response.headers.get('retry-after'),
-	})
-	switch (response.status) {
-		case 403: throw new SearchError(NoResultReason.ACCESS_DENIED)
-		case 404: throw new SearchError(NoResultReason.UNKNOWN)
-		case 429: throw new SearchError(NoResultReason.RATE_LIMITED)
-		default: throw new SearchError(NoResultReason.UNAVAILABLE)
-	}
+	return cheerio.load(await readHtml(url, signal))
 }
 
 // Use ordinary list pages. Letterboxd excludes sorted /by/ paths in robots.txt.
@@ -410,11 +383,8 @@ export async function publishedPoster(slug: string): Promise<string | undefined>
 		return
 	}
 	const url = `${origin}/film/${slug}/`
-	const response = await fetch(url, {headers, signal: AbortSignal.timeout(4000), redirect: 'error'})
-	if (!response.ok) {
-		return
-	}
-	return filmDetails(cheerio.load(await response.text()), slug, new Date()).poster
+	const html = await readHtml(url, AbortSignal.timeout(4000), 'error')
+	return filmDetails(cheerio.load(html), slug, new Date()).poster
 }
 
 // LazyPoster now identifies films with a JSON uid such as "film:32626".
@@ -442,9 +412,10 @@ function posterId(data: Record<string, string>): string | undefined {
 	}
 }
 
-function buildError(reason: NoResultReason): Result {
+function buildError(reason: NoResultReason, retryAfter?: number): Result {
 	return {
 		status: reason,
+		retryAfter,
 		title: undefined,
 		url: undefined,
 		img: undefined,

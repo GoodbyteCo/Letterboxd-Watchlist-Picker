@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {freshBudget} from './clock.mjs'
 import {findFilm} from '../api/letterboxd.ts'
 import {NoResultReason} from '../api/result.ts'
 import {GET as getPoster} from '../pages/poster/[slug].ts'
+
+test.beforeEach(freshBudget)
 
 const grid = html => `<div class="poster-grid"><ul><li>${html}</li></ul></div>`
 const poster = attrs => `<div class="react-component" data-component-class="LazyPoster"
