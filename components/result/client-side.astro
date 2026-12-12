@@ -43,14 +43,20 @@ const hasSearch = Astro.props.query.lists.length > 0
 		try {
 			const initial = poster.getAttribute('src')
 			for (const src of [initial, poster.dataset.retry, '/noimagefound.jpg']) {
-				if (!src) continue
-				if (src !== initial) poster.src = src
+				if (!src) {
+					continue
+				}
+				if (src !== initial) {
+					poster.src = src
+				}
 				try {
 					await poster.decode()
 					return
 				}
 				catch {
-					if (poster.complete && poster.naturalWidth) return
+					if (poster.complete && poster.naturalWidth) {
+						return
+					}
 				}
 			}
 		}
@@ -78,15 +84,23 @@ const hasSearch = Astro.props.query.lists.length > 0
 			const response = await fetch('/get-film', {
 				method: 'POST', body: params, signal: controller.signal,
 			})
-			if (!response.ok) throw new Error(`Search failed (${response.status})`)
+			if (!response.ok) {
+				throw new Error(`Search failed (${response.status})`)
+			}
 			const html = await response.text()
-			if (current !== controller) return
+			if (current !== controller) {
+				return
+			}
 			target.innerHTML = html
 			const poster = target.querySelector('.poster img')
-			if (poster) revealPoster(poster)
+			if (poster) {
+				revealPoster(poster)
+			}
 		}
 		catch (error) {
-			if (current !== controller) return
+			if (current !== controller) {
+				return
+			}
 			console.error(error)
 			const fallback = new URLSearchParams(params)
 			fallback.set(key.no_javascript, 'true')
@@ -109,7 +123,9 @@ const hasSearch = Astro.props.query.lists.length > 0
 	form.addEventListener('submit', event => {
 		const params = new URLSearchParams(new FormData(form))
 		params.delete(key.no_javascript)
-		if (!params.get(key.lists)?.trim()) return
+		if (!params.get(key.lists)?.trim()) {
+			return
+		}
 		event.preventDefault()
 		if (!form.querySelector('input[data-length]:checked')) {
 			form.querySelector('details').open = true
@@ -117,12 +133,16 @@ const hasSearch = Astro.props.query.lists.length > 0
 			return
 		}
 		const search = `?${params}`
-		if (location.search !== search) history.pushState(null, '', search)
+		if (location.search !== search) {
+			history.pushState(null, '', search)
+		}
 		form.querySelector('details').open = false
 		pick(params)
 	})
 	window.addEventListener('popstate', () => location.reload())
-	if (!target.hidden) pick(new URLSearchParams(location.search))
+	if (!target.hidden) {
+		pick(new URLSearchParams(location.search))
+	}
 </script>
 
 <style>

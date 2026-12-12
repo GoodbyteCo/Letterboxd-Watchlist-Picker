@@ -23,7 +23,9 @@ function mockPages(t, pages, random = 0) {
 	t.mock.method(globalThis, 'fetch', async url => {
 		paths.push(url.pathname)
 		const page = pages[url.pathname]
-		if (page === undefined) throw new Error(`Unexpected URL: ${url}`)
+		if (page === undefined) {
+			throw new Error(`Unexpected URL: ${url}`)
+		}
 		return typeof page === 'number' ? new Response('', {status: page}) : new Response(page)
 	})
 	return paths
@@ -132,7 +134,9 @@ test('an unavailable film page does not discard a verified short in the same bat
 test('a rare length filter stops at the detail limit and reports an incomplete search', async t => {
 	const slugs = Array.from({length: 40}, (_, i) => 'movie-' + i)
 	const pages = {'/a/watchlist/': grid(slugs)}
-	for (const slug of slugs) pages['/film/' + slug + '/'] = details(slug, 'PT2H')
+	for (const slug of slugs) {
+		pages['/film/' + slug + '/'] = details(slug, 'PT2H')
+	}
 	const paths = mockPages(t, pages)
 	assert.equal((await search(['a'], false, ['feature'])).status, NoResultReason.SEARCH_LIMIT)
 	assert.equal(paths.length, 1 + 32)
@@ -169,7 +173,9 @@ test('contradictory length filters and invalid inputs do not send requests', asy
 
 test('a partial search never claims the intersection is empty', async t => {
 	const pages = {'/a/watchlist/': grid(['a']), '/b/watchlist/': grid(['b'], 200)}
-	for (let i = 2; i <= 200; i++) pages[`/b/watchlist/page/${i}/`] = grid(['b'])
+	for (let i = 2; i <= 200; i++) {
+		pages[`/b/watchlist/page/${i}/`] = grid(['b'])
+	}
 	const paths = mockPages(t, pages)
 	assert.equal((await search(['a', 'b'], true)).status, NoResultReason.SEARCH_LIMIT)
 	assert.ok(paths.length < 200)
@@ -179,7 +185,9 @@ test('bookmarks preserve list delimiters, repeated filters and legacy ignore=tru
 	t.mock.method(console, 'log', () => {})
 	const query = parseRequest(new URL('https://example.org/?u=a,b+p/list/f&u=z&i=true&ignore=true&ignore=shorts&nojs=true'))
 	assert.deepEqual(query, {lists: ['a','b','p/list/f','z'], intersect: true, ignore: ['unreleased','shorts'], no_javascript: true})
-	for (const i of ['false', '', '0']) assert.equal(parseRequest(new URL('https://example.org/?i=' + i)).intersect, false)
+	for (const i of ['false', '', '0']) {
+		assert.equal(parseRequest(new URL('https://example.org/?i=' + i)).intersect, false)
+	}
 })
 
 const numberedGrid = (slug, pages) =>
@@ -259,7 +267,9 @@ test('sparse intersections use spare slots and keep earlier matches ahead of spe
 		peak = Math.max(peak, ++active)
 		await new Promise(resolve => setImmediate(resolve))
 		active--
-		if (page === 5) return new Response('', {status: 503})
+		if (page === 5) {
+			return new Response('', {status: 503})
+		}
 		return new Response(grid([page === 4 ? 'match' : url.pathname.split('/')[1]], 6))
 	})
 	assert.equal((await search(['left', 'right'], true)).url, 'https://letterboxd.com/film/match/')

@@ -47,7 +47,9 @@ const options = [
 	options?.form?.addEventListener('formdata', ({formData}) => {
 		const included = formData.getAll(key.include).map(String)
 		formData.delete(key.include)
-		for (const type of exclusionsFor(included)) formData.append(key.ignore, type)
+		for (const type of exclusionsFor(included)) {
+			formData.append(key.ignore, type)
+		}
 	})
 </script>
 
