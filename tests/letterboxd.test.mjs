@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {freshBudget} from './clock.mjs'
-import {findFilm} from '../api/letterboxd.ts'
-import {NoResultReason} from '../api/result.ts'
+import {findFilm} from '../lib/letterboxd.ts'
+import {NoResultReason} from '../lib/result.ts'
 import {GET as getPoster} from '../pages/poster/[slug].ts'
 
 test.beforeEach(freshBudget)

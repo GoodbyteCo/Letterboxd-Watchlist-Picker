@@ -1,7 +1,7 @@
 import type {APIRoute} from 'astro'
-import {findFilm} from '../api/letterboxd.ts'
-import {MovieType} from '../api/movie-types.ts'
-import {NoResultReason} from '../api/result.ts'
+import {findFilm} from '../lib/letterboxd.ts'
+import {MovieType} from '../lib/movie-types.ts'
+import {NoResultReason} from '../lib/result.ts'
 
 const headers = {
 	'Access-Control-Allow-Origin': '*',

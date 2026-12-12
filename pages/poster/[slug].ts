@@ -1,5 +1,5 @@
 import type {APIRoute} from 'astro'
-import {publishedPoster} from '../../api/letterboxd.ts'
+import {publishedPoster} from '../../lib/letterboxd.ts'
 
 // Redirect straight to Letterboxd's CDN. Cache successful lookups only, so
 // temporary failures don't turn into persistent missing posters.

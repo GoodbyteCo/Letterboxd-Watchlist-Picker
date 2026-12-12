@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {GET, OPTIONS} from '../pages/api.ts'
-import {findFilm} from '../api/letterboxd.ts'
+import {findFilm} from '../lib/letterboxd.ts'
 import {freshBudget} from './clock.mjs'
 
 test.beforeEach(freshBudget)

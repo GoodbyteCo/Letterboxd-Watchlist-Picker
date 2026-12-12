@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {setImmediate} from 'node:timers/promises'
-import {readHtml} from '../api/letterboxd-requests.ts'
-import {findFilm} from '../api/letterboxd.ts'
-import {NoResultReason} from '../api/result.ts'
+import {readHtml} from '../lib/letterboxd-requests.ts'
+import {findFilm} from '../lib/letterboxd.ts'
+import {NoResultReason} from '../lib/result.ts'
 import {GET as getPoster} from '../pages/poster/[slug].ts'
 import {freshBudget} from './clock.mjs'
 

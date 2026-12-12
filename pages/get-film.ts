@@ -2,7 +2,7 @@
 import {experimental_AstroContainer} from 'astro/container'
 // @ts-ignore
 import ServerSideResults from '../components/result/server-side.astro'
-import {readQuery} from '../api/query'
+import {readQuery} from '../lib/query'
 
 /**
  * Takes a search request and returns the rendered HTML
