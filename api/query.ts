@@ -38,6 +38,16 @@ export const key = {
 	no_javascript: 'nojs',
 }
 
+// Accept the same fields as a normal GET form, plus the original JSON API.
+export async function readQuery(request: Request): Promise<Query> {
+	if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) {
+		return request.json()
+	}
+	const url = new URL(request.url)
+	url.search = await request.text()
+	return parseRequest(url)
+}
+
 export function parseRequest(url: URL): Query {
 	const request = {
 		lists: getAllParams(url, key.lists, NO_OP),

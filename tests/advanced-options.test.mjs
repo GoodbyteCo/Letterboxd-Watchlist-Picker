@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {findFilm} from '../api/letterboxd.ts'
-import {parseRequest} from '../api/query.ts'
+import {parseRequest, readQuery} from '../api/query.ts'
 import {NoResultReason} from '../api/result.ts'
 
 function grid(slugs, pages = 1) {
@@ -265,4 +265,13 @@ test('sparse intersections use spare slots and keep earlier matches ahead of spe
 	assert.equal((await search(['left', 'right'], true)).url, 'https://letterboxd.com/film/match/')
 	assert.equal(peak, 4)
 	assert.equal(paths.size, 10)
+})
+
+test('fast form submissions, bookmarked searches and the original JSON API agree', async t => {
+	t.mock.method(console, 'log', () => {})
+	const url = new URL('https://example.org/?u=one+two%2Fpicks&i=true&ignore=shorts&ignore=unreleased')
+	const query = parseRequest(url)
+	const submit = body => readQuery(new Request('https://example.org/get-film', {method: 'POST', body}))
+	assert.deepEqual(await submit(url.searchParams), query)
+	assert.deepEqual(await submit(JSON.stringify(query)), query)
 })
