@@ -22,11 +22,10 @@ const darkmode = (cookie?.value == 'true')
 	<main>
 		<AboutText/>
 		<SearchForm query={query}/>
-		{(query.lists.length > 0) && (
-			(query.no_javascript)
-				? <ServerSideResult query={query}/>
-				: <ClientSideResult query={query}/>
-		)}
+		{query.no_javascript
+			? query.lists.length > 0 && <ServerSideResult query={query}/>
+			: <ClientSideResult query={query}/>
+		}
 	</main>
 	<Footer/>
 </Base>

@@ -8,12 +8,17 @@ interface Props {
 function explanation(reason: NoResultReason) {
 	switch (reason) {
 		case NoResultReason.ALL_IGNORED: return `
-			There were no films found in that list. It may be
-			empty, private, or only contain films ignored by
-			settings (check Advanced Options above).
+			No films matched your filters. Try removing an exclusion in Advanced Options.
 		`
 		case NoResultReason.NO_INTERSECTION: return `
-			The intersection between those two lists is empty.
+			No film appears on every list. Try Union or remove a list.
+		`
+		case NoResultReason.CONFLICTING_FILTERS: return `
+			No films can match. Select short films or feature-length films in Advanced Options.
+		`
+		case NoResultReason.SEARCH_LIMIT: return `
+			We couldn't finish checking every film. Try again for a different sample,
+			or use fewer lists or filters.
 		`
 		case NoResultReason.TIMED_OUT: return `
 			Letterboxd took too long to respond. Please try again.
@@ -36,6 +41,7 @@ function explanation(reason: NoResultReason) {
 
 const {reason} = Astro.props
 const unavailable = [
+	NoResultReason.SEARCH_LIMIT,
 	NoResultReason.UNAVAILABLE,
 	NoResultReason.TIMED_OUT,
 	NoResultReason.ACCESS_DENIED,

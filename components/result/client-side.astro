@@ -5,16 +5,10 @@ interface Props {
 	query: Query
 }
 
-const request = {
-	method: 'POST',
-	headers: {'Content-Type': 'application/json'},
-	body: JSON.stringify(Astro.props.query),
-}
-const fallback = new URLSearchParams(Astro.url.search)
-fallback.set(key.no_javascript, 'true')
+const hasSearch = Astro.props.query.lists.length > 0
 ---
 
-<section aria-busy="true" aria-live="polite" id="results">
+<section hidden={!hasSearch} aria-busy={hasSearch} aria-live="polite" id="results">
 	<noscript>
 		<div class="no-js-message">
 			<p>
@@ -38,25 +32,31 @@ fallback.set(key.no_javascript, 'true')
 	</div>
 	<div id="request-error" hidden>
 		<h2>We couldn't load your result</h2>
-		<p><a href={`?${fallback}`}>Try the server-rendered version</a></p>
+		<p><a>Try the server-rendered version</a></p>
 	</div>
 </section>
 
-<script define:vars={{request}}>
+<script define:vars={{key}}>
 	// Reveal a single decoded image. The title stays usable even on slow connections.
 	async function revealPoster(poster) {
 		poster.dataset.loading = ''
 		try {
 			const initial = poster.getAttribute('src')
 			for (const src of [initial, poster.dataset.retry, '/noimagefound.jpg']) {
-				if (!src) continue
-				if (src !== initial) poster.src = src
+				if (!src) {
+					continue
+				}
+				if (src !== initial) {
+					poster.src = src
+				}
 				try {
 					await poster.decode()
 					return
 				}
 				catch {
-					if (poster.complete && poster.naturalWidth) return
+					if (poster.complete && poster.naturalWidth) {
+						return
+					}
 				}
 			}
 		}
@@ -65,26 +65,84 @@ fallback.set(key.no_javascript, 'true')
 		}
 	}
 
-	document.addEventListener('DOMContentLoaded', async () => {
-		const target = document.getElementById('results')
+	const form = document.querySelector('main form')
+	const target = document.getElementById('results')
+	const loading = document.getElementById('loading')
+	const failure = document.getElementById('request-error')
+	let current
+
+	async function pick(params) {
+		current?.abort()
+		const controller = new AbortController()
+		current = controller
+		const timeout = setTimeout(() => controller.abort(), 20_000)
+		target.hidden = false
+		target.setAttribute('aria-busy', 'true')
+		target.replaceChildren(loading)
 		document.body.classList.add('loading')
 		try {
-			const response = await fetch('/get-film', {...request, signal: AbortSignal.timeout(20_000)})
-			if (!response.ok) throw new Error(`Search failed (${response.status})`)
-			target.innerHTML = await response.text()
+			const response = await fetch('/get-film', {
+				method: 'POST', body: params, signal: controller.signal,
+			})
+			if (!response.ok) {
+				throw new Error(`Search failed (${response.status})`)
+			}
+			const html = await response.text()
+			if (current !== controller) {
+				return
+			}
+			target.innerHTML = html
 			const poster = target.querySelector('.poster img')
-			if (poster) revealPoster(poster)
+			if (poster) {
+				revealPoster(poster)
+			}
 		}
 		catch (error) {
+			if (current !== controller) {
+				return
+			}
 			console.error(error)
-			document.getElementById('loading').hidden = true
-			document.getElementById('request-error').hidden = false
+			const fallback = new URLSearchParams(params)
+			fallback.set(key.no_javascript, 'true')
+			failure.querySelector('a').href = `?${fallback}`
+			failure.hidden = false
+			target.replaceChildren(failure)
 		}
 		finally {
-			document.body.classList.replace('loading', 'loaded')
-			target.setAttribute('aria-busy', 'false')
+			clearTimeout(timeout)
+			if (current === controller) {
+				document.body.classList.replace('loading', 'loaded')
+				target.setAttribute('aria-busy', 'false')
+				current = undefined
+			}
 		}
+	}
+
+	// Start the lookup directly. The URL remains a normal bookmarkable GET,
+	// and native navigation still works without JS or when revisiting history.
+	form.addEventListener('submit', event => {
+		const params = new URLSearchParams(new FormData(form))
+		params.delete(key.no_javascript)
+		if (!params.get(key.lists)?.trim()) {
+			return
+		}
+		event.preventDefault()
+		if (!form.querySelector('input[data-length]:checked')) {
+			form.querySelector('details').open = true
+			form.querySelector('input[data-length]').focus()
+			return
+		}
+		const search = `?${params}`
+		if (location.search !== search) {
+			history.pushState(null, '', search)
+		}
+		form.querySelector('details').open = false
+		pick(params)
 	})
+	window.addEventListener('popstate', () => location.reload())
+	if (!target.hidden) {
+		pick(new URLSearchParams(location.search))
+	}
 </script>
 
 <style>

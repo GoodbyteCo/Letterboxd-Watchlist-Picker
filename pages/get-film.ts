@@ -2,9 +2,10 @@
 import {experimental_AstroContainer} from 'astro/container'
 // @ts-ignore
 import ServerSideResults from '../components/result/server-side.astro'
+import {readQuery} from '../api/query'
 
 /**
- * Takes a request in the form of a `Query`, and returns the rendered HTML
+ * Takes a search request and returns the rendered HTML
  * of that query's `ServerSideResults`. This allows results to be rendered
  * on the server and passed back to the client to be injected into the site.
  * Note: uses experimental features, may break on Astro version bumps!
@@ -12,7 +13,7 @@ import ServerSideResults from '../components/result/server-side.astro'
  */
 export async function POST({request}) {
 	try {
-		const query = await request.json()
+		const query = await readQuery(request)
 		const astro = await experimental_AstroContainer.create({streaming: false})
 		const html = await astro.renderToString(ServerSideResults, {props: {query}})
 		return new Response(html, {
