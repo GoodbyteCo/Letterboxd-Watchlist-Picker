@@ -44,7 +44,9 @@ export async function findFilm(query: Query): Promise<Result> {
 		if (page === 1) return extractFilmData(first)
 
 		const selected = await fetchPage(new URL(`page/${page}/`, url), signal)
-		return typeof selected === 'function' ? extractFilmData(selected) : buildError(selected)
+		return (typeof selected === 'function')
+				? extractFilmData(selected)
+				: buildError(selected)
 	}
 	catch (error) {
 		console.error(`Error reading ${url}`, error)
