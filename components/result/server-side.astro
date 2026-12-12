@@ -15,7 +15,10 @@ const result = await findFilm(Astro.props.query)
 <section>
 	{(isNoResult(result))
 		? <NoResults reason={result.status}/>
-		: <FilmResult title={result.title} url={result.url} img={result.img}/>
+		: <FilmResult
+			title={result.title} url={result.url} img={result.img}
+			posterLookup={result.posterLookup} noJS={Astro.props.query.no_javascript}
+		/>
 	}
 </section>
 
