@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {findFilm} from '../api/letterboxd.ts'
-import {parseRequest, readQuery} from '../api/query.ts'
-import {NoResultReason} from '../api/result.ts'
+import {freshBudget} from './clock.mjs'
+import {findFilm} from '../lib/letterboxd.ts'
+import {parseRequest, readQuery} from '../lib/query.ts'
+import {NoResultReason} from '../lib/result.ts'
+
+test.beforeEach(freshBudget)
 
 function grid(slugs, pages = 1) {
 	const entries = slugs.map(slug => `<li><div data-item-name="Same name (1999)"
@@ -21,6 +24,7 @@ function mockPages(t, pages, random = 0) {
 	t.mock.method(Math, 'random', () => random)
 	const paths = []
 	t.mock.method(globalThis, 'fetch', async url => {
+		t.mock.timers.tick(250)
 		paths.push(url.pathname)
 		const page = pages[url.pathname]
 		if (page === undefined) {
@@ -238,8 +242,6 @@ test('stale page counts recover from a deleted page and a growing list', async t
 
 test('pagination hints expire and never hide upstream access errors', async t => {
 	t.mock.method(console, 'error', () => {})
-	let now = Date.now()
-	t.mock.method(Date, 'now', () => now)
 	const pages = {
 		'/expire/watchlist/': numberedGrid('first', 2),
 		'/expire/watchlist/page/2/': grid(['second'], 2),
@@ -249,7 +251,7 @@ test('pagination hints expire and never hide upstream access errors', async t =>
 	pages['/expire/watchlist/page/2/'] = 403
 	assert.equal((await search(['expire'])).status, NoResultReason.ACCESS_DENIED)
 	assert.equal(paths.length, 3)
-	now += 61_000
+	t.mock.timers.tick(61_000)
 	pages['/expire/watchlist/'] = grid(['only'])
 	assert.equal((await search(['expire'])).url, 'https://letterboxd.com/film/only/')
 	assert.equal(paths.at(-1), '/expire/watchlist/')
@@ -262,6 +264,7 @@ test('sparse intersections use spare slots and keep earlier matches ahead of spe
 	let peak = 0
 	const paths = new Set()
 	t.mock.method(globalThis, 'fetch', async url => {
+		t.mock.timers.tick(250)
 		const page = Number(url.pathname.match(/page\/(\d+)/)?.[1] ?? 1)
 		paths.add(url.pathname)
 		active++

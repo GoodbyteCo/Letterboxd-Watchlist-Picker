@@ -1,6 +1,6 @@
 ---
-import {key} from '../../api/query'
-import {MovieType} from '../../api/movie-types'
+import {key} from '../../lib/query'
+import {MovieType} from '../../lib/movie-types'
 
 interface Props {
 	excluded: MovieType[]
@@ -40,7 +40,7 @@ const options = [
 </fieldset>
 
 <script>
-	import {key, exclusionsFor} from '../../api/query'
+	import {key, exclusionsFor} from '../../lib/query'
 
 	// Keep existing short, shareable URLs for JS submissions.
 	const options = document.querySelector<HTMLFieldSetElement>('#film-options')

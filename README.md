@@ -10,7 +10,7 @@
 [[Credits](#credits)]
 
 A simple website that gives you a random film off your watchlist (or any list).
-The site is built with Vue 2, and deployed at
+The site is built with Astro and deployed at
 [watchlistpicker.com](https://watchlistpicker.com) via Vercel. See also, the
 [Watchlist Picker backend](https://github.com/GoodbyteCo/Watchlist-Picker-Backend)
 and [CLI version](https://github.com/HoloPollock/watchlist-picker).
@@ -91,17 +91,31 @@ If at any point you have issues using the website, please do not hesitate to con
 us at [support@goodbyte.ca](mailto:support@goodbyte.ca).
 
 
+## How we limit requests to Letterboxd
+
+The website, poster lookups and the JSON API (`/api?users=holopollock`) use the
+same scraper. Each warm Vercel instance can start four requests immediately
+and earns one more every 250 ms, up to four in flight. That lets a two-list
+search read two first pages and two random pages without waiting for a refill.
+We keep fetching current film links and stop as soon as we find a match.
+
+Up to eight more reads can wait in order. Waiting counts toward the existing
+16-second search or 4-second poster deadline. Very large intersections can
+time out before we reach the page limit. If the queue fills, the picker asks
+the user to try again later.
+
+A Letterboxd `429` or a `503` with `Retry-After` pauses that instance and clears
+queued reads. We accept seconds or an HTTP date, default to one minute without
+a usable delay and never retry automatically. The JSON API returns `429` with
+the remaining delay during a pause.
+
+These are our own starting limits. New instances start with a fresh budget.
+A site-wide cap would require shared state across instances.
+
 ## Building locally
 
-Clone the project and run `bun install`.
-
-The API uses Vercel functions, so use `vercel dev` to test. However, this requires
-a [Vercel](https://vercel.com) account. To test without the films propagating (everything
-will work, just the picture of the film will not fill in), run:
-
-```
-bun run dev
-```
+Run `pnpm install` and `pnpm dev` to serve the site and the API together.
+Run `pnpm test` to exercise the scraper against simulated responses.
 
 ## Credits
 

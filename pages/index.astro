@@ -7,7 +7,7 @@ import SearchForm from '../components/form/search-form.astro'
 import ServerSideResult from '../components/result/server-side.astro'
 import ClientSideResult from '../components/result/client-side.astro'
 import Footer from '../components/footer.astro'
-import {parseRequest} from '../api/query'
+import {parseRequest} from '../lib/query'
 
 const query = parseRequest(Astro.url)
 const cookie = Astro.cookies.get('dark-mode')
