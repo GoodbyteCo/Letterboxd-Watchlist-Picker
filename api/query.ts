@@ -1,4 +1,4 @@
-import {MovieType, movieTypeFromString} from './movie-types'
+import {MovieType, movieTypeFromString} from './movie-types.ts'
 
 /**
  * A watchlist picker query
@@ -42,7 +42,7 @@ export function parseRequest(url: URL): Query {
 	const request = {
 		lists: getAllParams(url, key.lists, NO_OP),
 		ignore: getAllParams(url, key.ignore, movieTypeFromString),
-		intersect: !!url.searchParams.get(key.intersect),
+		intersect: ['true', '1'].includes(url.searchParams.get(key.intersect) ?? ''),
 		no_javascript: !!url.searchParams.get(key.no_javascript),
 	}
 	logRequest(request)
@@ -52,7 +52,7 @@ export function parseRequest(url: URL): Query {
 /**
  * Gets all values of the given search param key and applies a mapping function.
  */
-function getAllParams<T>(url: URL, key: string, mapFunction: (param: string) => T): T[] {
+function getAllParams<T>(url: URL, key: string, mapFunction: (param: string) => T | undefined): T[] {
 	
 	const params = url.searchParams.getAll(key) || []
 
@@ -60,7 +60,7 @@ function getAllParams<T>(url: URL, key: string, mapFunction: (param: string) => 
 	// individual key-value pairs, comma separated lists, or space separated.
 	return params.flatMap(it => it.split(/[\,\s]/g))
 		.map(mapFunction)
-		.filter(it => !!it) // remove empty values from extra commas/whitespace
+		.filter((it): it is T => !!it) // skip empty tokens and unknown filters
 }
 
 const NO_OP = (value: string) => value

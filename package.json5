@@ -6,7 +6,7 @@
 	scripts: {
 		"dev": "astro dev",
 		"build": "astro build",
-		"test": "node --experimental-transform-types tests/letterboxd.test.mjs"
+		"test": "node --experimental-transform-types --test tests/*.test.mjs"
 	},
 	dependencies: {
 		"@astrojs/vercel": "^9.0.0",

@@ -35,6 +35,7 @@ const options = Object.entries(props.options)
 				</li>
 			))}
 		</ul>
+		<small><slot/></small>
 	</fieldset>
 </div>
 
@@ -62,9 +63,15 @@ const options = Object.entries(props.options)
 		user-select: none;
 	}
 
-	:global(body.dark) label
+	:global(body.dark) label:not(:has(:checked))
 	{
-		opacity: 0.6;
+		opacity: 0.75;
+	}
+
+	small
+	{
+		display: block;
+		margin: 0.4rem auto;
 	}
 
 	fieldset

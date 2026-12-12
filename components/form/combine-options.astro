@@ -38,9 +38,10 @@ const props = Astro.props
 			>
 			<label for="intersect-option">
 				<CombineIcon type="intersection"/>
-				Intersect
+				Intersection
 			</label>
 		</div>
+		<small>Union picks from any list. Intersection picks only films on every list.</small>
 	</fieldset>
 </div>
 
@@ -60,7 +61,7 @@ const props = Astro.props
 
 		color: var(--black);
 		font-weight: bold;
-		background: var(--tertiary);
+		background: var(--off-white);
 		--icon-fill: transparent;
 	}
 
@@ -71,23 +72,38 @@ const props = Astro.props
 		margin: 0;
 	}
 
+	:global(body.dark) input:not(:checked) + label
+	{
+		opacity: 0.75;
+	}
+
 	input:checked + label
 	{
-		color: var(--white);
 		background: var(--primary);
 		border-color: var(--secondary);
 		--icon-fill: var(--white);
 	}
 
-	input:focus + label
+	input:focus-visible + label
 	{
 		box-shadow:
 			0 0 0 3px var(--background),
 			0 0 0 5px #275ec5;
 	}
 
+	small
+	{
+		display: block;
+		max-width: 52ch;
+		margin: 0.4rem auto;
+		padding: 0 1rem;
+		line-height: 1.4;
+	}
+
 	fieldset
 	{
+		min-width: 0;
+		padding-inline: 0;
 		border: none;
 		margin-block: 10px;
 	}

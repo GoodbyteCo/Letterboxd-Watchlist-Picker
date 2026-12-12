@@ -24,6 +24,8 @@ export enum NoResultReason {
 	UNAVAILABLE,
 	ACCESS_DENIED,
 	RATE_LIMITED,
+	SEARCH_LIMIT,
+	CONFLICTING_FILTERS,
 }
 
 export function isNoResult(result: Result): result is NoResult {

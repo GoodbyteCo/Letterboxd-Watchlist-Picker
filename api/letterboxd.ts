@@ -1,5 +1,7 @@
 import type {Query} from './query'
 import {NoResultReason, type Result} from './result.ts'
+import {MovieType} from './movie-types.ts'
+import {filmDetails} from './film-details.ts'
 import * as cheerio from 'cheerio'
 
 export async function fetchFilm(query: Query): Promise<Result> {
@@ -27,34 +29,146 @@ const headers = {
 	'Accept': 'text/html',
 }
 
-// TODO: support ignore options and intersection.
-export async function findFilm(query: Query): Promise<Result> {
-	if (!query.lists.length) return buildError(NoResultReason.UNKNOWN)
+interface Film {
+	title: string
+	slug: string
+	id?: string
+}
 
-	const list = query.lists[Math.floor(Math.random() * query.lists.length)]
-	const url = listUrl(list)
-	if (!url) return buildError(NoResultReason.UNKNOWN)
+// Bound work per search, even for a large list or a rare length filter.
+const maxPages = 96
+const maxDetails = 32
+const concurrency = 4
 
-	const signal = AbortSignal.timeout(10_000)
-	try {
-		const first = await fetchPage(url, signal)
-		if (typeof first !== 'function') return buildError(first)
-
-		const page = pickPage(first)
-		if (page === 1) return extractFilmData(first)
-
-		const selected = await fetchPage(new URL(`page/${page}/`, url), signal)
-		return (typeof selected === 'function')
-				? extractFilmData(selected)
-				: buildError(selected)
-	}
-	catch (error) {
-		console.error(`Error reading ${url}`, error)
-		return buildError(signal.aborted ? NoResultReason.TIMED_OUT : NoResultReason.UNAVAILABLE)
+class SearchError extends Error {
+	constructor(readonly reason: NoResultReason) {
+		super(NoResultReason[reason])
 	}
 }
 
-async function fetchPage(url: URL, signal: AbortSignal): Promise<cheerio.CheerioAPI | NoResultReason> {
+export async function findFilm(query: Query): Promise<Result> {
+	const {lists, ignore = [], intersect = false} = query
+	if (!Array.isArray(lists) || !lists.length || !Array.isArray(ignore)) return buildError(NoResultReason.UNKNOWN)
+	const urls = new Set<string>()
+	for (const list of lists) {
+		const url = typeof list === 'string' && listUrl(list)
+		if (!url) return buildError(NoResultReason.UNKNOWN)
+		urls.add(url.href)
+	}
+	if (urls.size > maxPages) return buildError(NoResultReason.SEARCH_LIMIT)
+
+	const skipShorts = ignore.includes(MovieType.shorts)
+	const skipFeatures = ignore.includes(MovieType.feature)
+	const releasedOnly = ignore.includes(MovieType.unreleased)
+	if (skipShorts && skipFeatures) return buildError(NoResultReason.CONFLICTING_FILTERS)
+
+	const deadline = AbortSignal.timeout(16_000)
+	const controller = new AbortController()
+	const signal = AbortSignal.any([deadline, controller.signal])
+	const today = new Date()
+	const year = today.getUTCFullYear()
+	let checked = 0
+	let foundCandidate = false
+
+	async function matches(film: Film) {
+		const filmYear = Number(film.title.match(/\((\d{4})\)$/)?.[1])
+		if (releasedOnly && (!filmYear || filmYear > year)) return
+		const checkDate = releasedOnly && filmYear === year
+		if (!checkDate && !skipShorts && !skipFeatures) return toResult(film)
+
+		if (++checked > maxDetails) throw new SearchError(NoResultReason.SEARCH_LIMIT)
+		const page = await fetchPage(new URL(`/film/${film.slug}/`, origin), signal)
+		const {minutes, released, poster} = filmDetails(page, film.slug, today)
+		if (checkDate && !released) return
+		if (skipShorts && !(minutes >= 60)) return
+		if (skipFeatures && !(minutes > 0 && minutes < 60)) return
+		return toResult(film, poster)
+	}
+
+	try {
+		for await (const candidates of candidatePages([...urls], intersect, signal)) {
+			foundCandidate = true
+			// Shorts can be sparse. Check a few in parallel, preserving the random
+			// order rather than picking whichever response is fastest.
+			const width = skipFeatures ? concurrency : 1
+			while (candidates.length) {
+				const batch = []
+				while (candidates.length && batch.length < width) {
+					const index = Math.floor(Math.random() * candidates.length)
+					batch.push(candidates.splice(index, 1)[0])
+				}
+				const results = await Promise.allSettled(batch.map(matches))
+				for (const result of results) {
+					if (result.status === 'fulfilled' && result.value) return result.value
+				}
+				// A failed lookup doesn't invalidate another confirmed match in the batch.
+				const failure = results.find(result => result.status === 'rejected')
+				if (failure) throw failure.reason
+			}
+		}
+		if (foundCandidate) return buildError(NoResultReason.ALL_IGNORED)
+		return buildError(intersect && urls.size > 1 ? NoResultReason.NO_INTERSECTION : NoResultReason.UNKNOWN)
+	}
+	catch (error) {
+		if (error instanceof SearchError) return buildError(error.reason)
+		return buildError(deadline.aborted ? NoResultReason.TIMED_OUT : NoResultReason.UNAVAILABLE)
+	}
+	finally {
+		controller.abort()
+	}
+}
+
+// Read one randomly chosen page from each source, then wrap around without
+// repeating requests. Count a slug at most once per list, even across pages.
+async function* candidatePages(urls: string[], intersect: boolean, signal: AbortSignal) {
+	let pagesRead = 0
+	let tried = 0
+	const counts = new Map<string, number>()
+	const required = intersect ? urls.length : 1
+	const sources = urls.map(url => ({
+		url, seen: new Set<string>(), first: [] as Film[], start: 1, pages: 1,
+	}))
+
+	async function read(url: string) {
+		if (++pagesRead > maxPages) throw new SearchError(NoResultReason.SEARCH_LIMIT)
+		return fetchPage(new URL(url), signal)
+	}
+
+	for (let round = 0; ; round++) {
+		const active = sources.filter(source => round < source.pages)
+		if (!active.length) return
+		const candidates: Film[] = []
+		for (let i = 0; i < active.length; i += concurrency) {
+			const pages = await Promise.all(active.slice(i, i + concurrency).map(async source => {
+				if (round === 0) {
+					const first = await read(source.url)
+					source.first = extractFilms(first)
+					source.pages = pageCount(first)
+					source.start = pickPage(first, source.pages)
+				}
+				const page = (source.start - 1 + round) % source.pages + 1
+				const films = page === 1 ? source.first : extractFilms(await read(`${source.url}page/${page}/`))
+				return {source, films}
+			}))
+			for (const {source, films} of pages) {
+				for (const film of films) {
+					if (source.seen.has(film.slug)) continue
+					source.seen.add(film.slug)
+					const count = (counts.get(film.slug) ?? 0) + 1
+					counts.set(film.slug, count)
+					if (count === required) candidates.push(film)
+				}
+			}
+		}
+		tried += candidates.length
+		if (candidates.length) yield candidates
+		// Once every film in a complete source has been tried, other pages
+		// cannot contribute another match. This includes empty watchlists.
+		if (intersect && sources.some(source => source.pages <= round + 1 && source.seen.size === tried)) return
+	}
+}
+
+async function fetchPage(url: URL, signal: AbortSignal): Promise<cheerio.CheerioAPI> {
 	const response = await fetch(url, {signal, headers})
 	if (response.ok) return cheerio.load(await response.text())
 
@@ -67,18 +181,22 @@ async function fetchPage(url: URL, signal: AbortSignal): Promise<cheerio.Cheerio
 		retryAfter: response.headers.get('retry-after'),
 	})
 	switch (response.status) {
-		case 403: return NoResultReason.ACCESS_DENIED
-		case 404: return NoResultReason.UNKNOWN
-		case 429: return NoResultReason.RATE_LIMITED
-		default: return NoResultReason.UNAVAILABLE
+		case 403: throw new SearchError(NoResultReason.ACCESS_DENIED)
+		case 404: throw new SearchError(NoResultReason.UNKNOWN)
+		case 429: throw new SearchError(NoResultReason.RATE_LIMITED)
+		default: throw new SearchError(NoResultReason.UNAVAILABLE)
 	}
 }
 
 // Use ordinary list pages. Letterboxd excludes sorted /by/ paths in robots.txt.
 // Weight the last page by its actual size when the total is available.
-function pickPage($: cheerio.CheerioAPI): number {
+function pageCount($: cheerio.CheerioAPI): number {
 	const last = Number($('.paginate-page a').last().text().trim())
-	if (!Number.isSafeInteger(last) || last < 2) return 1
+	return Number.isSafeInteger(last) && last > 1 ? last : 1
+}
+
+function pickPage($: cheerio.CheerioAPI, last: number): number {
+	if (last === 1) return 1
 
 	const size = $(containersSelector).find('li').length
 	const description = $('meta[name="description"]').attr('content')
@@ -91,7 +209,7 @@ function pickPage($: cheerio.CheerioAPI): number {
 }
 
 function listUrl(list: string): URL | undefined {
-	const parts = list.replace(/\/$/, '').split('/')
+	const parts = list.toLowerCase().replace(/\/$/, '').split('/')
 	if (!parts.every(part => /^[\w-]+$/.test(part))) return
 
 	const [user, slug] = parts
@@ -108,7 +226,7 @@ function listUrl(list: string): URL | undefined {
 
 const containersSelector = '.poster-grid, ul.poster-list, ol.poster-list'
 
-function extractFilmData($: cheerio.CheerioAPI): Result {
+function extractFilms($: cheerio.CheerioAPI): Film[] {
 	// The share dialog also contains a .poster-list preview. Only read list entries.
 	const containers = $(containersSelector)
 	const entries = containers.find('li')
@@ -119,57 +237,34 @@ function extractFilmData($: cheerio.CheerioAPI): Result {
 		const slug = data['data-item-link']?.match(/^\/film\/([\w-]+)\/?$/)?.[1] ?? data['data-item-slug']
 		if (!title || !slug || !/^[\w-]+$/.test(slug)) continue
 
-		films.push({title, slug, data})
+		films.push({title, slug, id: posterId(data)})
 	}
 
-	if (films.length) {
-		const {title, slug, data} = films[Math.floor(Math.random() * films.length)]
-		const id = posterId(data)
-		const posterLookup = `/poster/${slug}`
-		return {
-			status: 'success',
-			title,
-			url: `${origin}/film/${slug}/`,
-			posterLookup,
-			img: id
-				? `https://a.ltrbxd.com/resized/film-poster/${id.split('').join('/')}/${id}-${slug}-0-460-0-690-crop.jpg`
-				: posterLookup,
-		}
+	if (!films.length && (!containers.length || entries.length)) {
+		throw new SearchError(NoResultReason.UNAVAILABLE)
 	}
-
-	if (containers.length && !entries.length) {
-		return buildError(NoResultReason.UNKNOWN)
-	}
-	console.error('No recognizable Letterboxd film entries')
-	return buildError(NoResultReason.UNAVAILABLE)
+	return films
 }
 
-// A film's slug can change independently of its poster filename. The film
-// page's Movie JSON-LD has the published poster, while og:image is a backdrop.
+function toResult({title, slug, id}: Film, poster?: string): Result {
+	const lookup = `/poster/${slug}`
+	return {
+		status: 'success',
+		title,
+		url: `${origin}/film/${slug}/`,
+		posterLookup: poster ?? lookup,
+		img: poster ?? (id
+			? `https://a.ltrbxd.com/resized/film-poster/${id.split('').join('/')}/${id}-${slug}-0-460-0-690-crop.jpg`
+			: lookup),
+	}
+}
+
 export async function publishedPoster(slug: string): Promise<string | undefined> {
 	if (!/^[\w-]+$/.test(slug)) return
-
 	const url = `${origin}/film/${slug}/`
 	const response = await fetch(url, {headers, signal: AbortSignal.timeout(4000), redirect: 'error'})
 	if (!response.ok) return
-
-	const $ = cheerio.load(await response.text())
-	for (const script of $('script[type="application/ld+json"]').toArray()) {
-		try {
-			const json = $(script).text().trim()
-				.replace(/^\/\*\s*<!\[CDATA\[\s*\*\//, '')
-				.replace(/\/\*\s*\]\]>\s*\*\/$/, '')
-			const movie = JSON.parse(json)
-			if (movie['@type'] !== 'Movie' || movie.url !== url || typeof movie.image !== 'string') continue
-
-			const image = new URL(movie.image)
-			if (image.origin === 'https://a.ltrbxd.com' && image.pathname.startsWith('/resized/')
-				&& !image.username && !image.password) return image.href
-		}
-		catch {
-			// Unrelated or malformed structured data may precede the movie.
-		}
-	}
+	return filmDetails(cheerio.load(await response.text()), slug, new Date()).poster
 }
 
 // LazyPoster now identifies films with a JSON uid such as "film:32626".
