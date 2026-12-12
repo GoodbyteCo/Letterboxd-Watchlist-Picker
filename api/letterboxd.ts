@@ -230,8 +230,15 @@ async function readRound(sources: Source[], round: number, read: ReadPage) {
 	return pages
 }
 
-// Read one randomly chosen page from each source, then wrap around without
-// repeating requests. Count a slug at most once per list, even across pages.
+/**
+ * Yields batches of films from the union or intersection of the lists.
+ * Each list starts at a random page and wraps around, counting each film once.
+ *
+ * The async generator pauses at each `yield` while `findFilm` applies its filters.
+ * If the whole batch fails, `for await...of` resumes the search with the page
+ * positions and film counts intact. Once `findFilm` returns a match, the loop
+ * closes the generator so we can skip fetching the remaining pages.
+ */
 async function* candidatePages(urls: string[], intersect: boolean, signal: AbortSignal) {
 	let pagesRead = 0
 	let tried = 0
