@@ -178,7 +178,7 @@ test('a partial search never claims the intersection is empty', async t => {
 	}
 	const paths = mockPages(t, pages)
 	assert.equal((await search(['a', 'b'], true)).status, NoResultReason.SEARCH_LIMIT)
-	assert.ok(paths.length < 200)
+	assert.equal(paths.length, 96)
 })
 
 test('bookmarks preserve list delimiters, repeated filters and legacy ignore=true', t => {
@@ -264,7 +264,8 @@ test('sparse intersections use spare slots and keep earlier matches ahead of spe
 	t.mock.method(globalThis, 'fetch', async url => {
 		const page = Number(url.pathname.match(/page\/(\d+)/)?.[1] ?? 1)
 		paths.add(url.pathname)
-		peak = Math.max(peak, ++active)
+		active++
+		peak = Math.max(peak, active)
 		await new Promise(resolve => setImmediate(resolve))
 		active--
 		if (page === 5) {

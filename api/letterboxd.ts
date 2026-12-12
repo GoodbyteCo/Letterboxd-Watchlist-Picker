@@ -88,7 +88,8 @@ export async function findFilm(query: Query): Promise<Result> {
 			return toResult(film)
 		}
 
-		if (++checked > maxDetails) {
+		checked++
+		if (checked > maxDetails) {
 			throw new SearchError(NoResultReason.SEARCH_LIMIT)
 		}
 		const page = await fetchPage(new URL(`/film/${film.slug}/`, origin), signal)
@@ -239,7 +240,8 @@ async function* candidatePages(urls: string[], intersect: boolean, signal: Abort
 	const sources: Source[] = urls.map(url => ({url, seen: new Set(), start: 1, pages: 1}))
 
 	async function read(url: string) {
-		if (++pagesRead > maxPages) {
+		pagesRead++
+		if (pagesRead > maxPages) {
 			throw new SearchError(NoResultReason.SEARCH_LIMIT)
 		}
 		return fetchPage(new URL(url), signal)
