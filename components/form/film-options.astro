@@ -1,0 +1,177 @@
+---
+import {key} from '../../api/query'
+import {MovieType} from '../../api/movie-types'
+
+interface Props {
+	excluded: MovieType[]
+}
+
+const {excluded} = Astro.props
+const options = [
+	{value: MovieType.shorts, label: 'Short films', runtime: 'Under 60 min'},
+	{value: MovieType.feature, label: 'Feature-length films', runtime: '60+ min'},
+	{value: MovieType.unreleased, label: 'Unreleased films'},
+]
+---
+
+<fieldset id="film-options">
+	<legend><b>Include</b></legend>
+	<input type="hidden" name={key.include} value=""/>
+	<div class="choices">
+		{options.map(({value, label, runtime}) => (
+			<label>
+				<input
+					type="checkbox"
+					name={key.include}
+					value={value}
+					checked={!excluded.includes(value)}
+					data-length={runtime ? '' : undefined}
+					aria-describedby={runtime ? `${value}-runtime length-hint` : undefined}
+				/>
+				<span>{label}</span>
+				{runtime && <small id={`${value}-runtime`} aria-hidden="true">{runtime}</small>}
+			</label>
+		))}
+	</div>
+	<small id="length-hint" role="status">
+		<span class="hint">Choose one or both film lengths.</span>
+		<span class="warning"><b>No films can match.</b> Select at least one film length.</span>
+	</small>
+</fieldset>
+
+<script>
+	import {key, exclusionsFor} from '../../api/query'
+
+	// Keep existing short, shareable URLs for JS submissions.
+	const options = document.querySelector<HTMLFieldSetElement>('#film-options')
+	options?.form?.addEventListener('formdata', ({formData}) => {
+		const included = formData.getAll(key.include).map(String)
+		formData.delete(key.include)
+		for (const type of exclusionsFor(included)) {
+			formData.append(key.ignore, type)
+		}
+	})
+</script>
+
+<style>
+	fieldset
+	{
+		border: 0;
+		min-width: 0;
+		width: min(21rem, calc(100% - 1rem));
+		margin: 10px auto;
+		padding: 0;
+	}
+
+	.choices
+	{
+		margin-top: 0.6rem;
+		border: 1px solid var(--tertiary);
+		border-radius: 4px;
+	}
+
+	label
+	{
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		gap: 0.65rem;
+		padding: 0 0.8rem;
+		color: var(--secondary);
+		font-size: 0.94rem;
+		font-weight: 600;
+		text-align: left;
+		cursor: pointer;
+		user-select: none;
+	}
+
+	label + label
+	{
+		border-top: 1px solid var(--tertiary);
+	}
+
+	label small
+	{
+		color: var(--foreground);
+		font-weight: 500;
+		margin-left: auto;
+		text-align: right;
+	}
+
+	input[type="checkbox"]
+	{
+		flex: none;
+		margin: 0;
+		width: 1.2rem;
+		height: 1.2rem;
+		cursor: pointer;
+	}
+
+	@media (forced-colors: none) {
+		input[type="checkbox"]
+		{
+			appearance: none;
+			display: grid;
+			place-content: center;
+			border: 2px solid var(--foreground);
+			border-radius: 4px;
+		}
+
+		input:checked
+		{
+			border-color: var(--primary);
+			background: var(--primary);
+		}
+
+		input:checked::before
+		{
+			content: '';
+			width: 0.55rem;
+			height: 0.28rem;
+			border: solid var(--black);
+			border-width: 0 0 2px 2px;
+			transform: translateY(-1px) rotate(-45deg);
+		}
+	}
+
+	@media (hover: hover) {
+		label:hover
+		{
+			background: color-mix(in srgb, var(--primary) 10%, transparent);
+		}
+	}
+
+	input:focus-visible
+	{
+		outline: 2px solid var(--secondary);
+		outline-offset: 3px;
+	}
+
+	#length-hint
+	{
+		display: block;
+		margin-top: 0.6rem;
+		line-height: 1.4;
+	}
+
+	.warning
+	{
+		display: none;
+		color: #ae3812;
+	}
+
+	:global(body.dark) .warning
+	{
+		color: #ffad72;
+	}
+
+	fieldset:not(:has([data-length]:checked)) .hint
+	{
+		display: none;
+	}
+
+	fieldset:not(:has([data-length]:checked)) .warning
+	{
+		display: inline;
+	}
+</style>

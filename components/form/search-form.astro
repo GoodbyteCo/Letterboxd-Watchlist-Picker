@@ -1,18 +1,15 @@
 ---
 import ScreenreaderOnly from '../screenreader-only.astro'
-import CheckboxGroup from './checkbox-group.astro'
+import FilmOptions from './film-options.astro'
 import CombineOptions from './combine-options.astro'
 import NoJavascriptToggle from './no-javascript-toggle.astro'
 import {key, Query} from '../../api/query'
-import {MovieType} from '../../api/movie-types'
 
 interface Props {
 	query: Query
 }
 
 const {query} = Astro.props
-// Re-enable once the scraper supports combining lists and filtering films.
-const showAdvancedOptions = false
 ---
 
 <form>
@@ -34,29 +31,17 @@ const showAdvancedOptions = false
 		<input type="submit" value="Submit">
 	</section>
 	<NoJavascriptToggle name={key.no_javascript}/>
-	{showAdvancedOptions && (
-		<>
-			<br/>
-			<details>
-				<summary>Advanced Options</summary>
-				<CombineOptions
-					legend="Combine by:"
-					name={key.intersect}
-					value={query.intersect}
-				/>
-				<CheckboxGroup
-					legend="Do not include:"
-					name={key.ignore}
-					selected={query.ignore}
-					options={{
-						"Unreleased films": MovieType.unreleased,
-						"Short films": MovieType.shorts,
-						"Feature-length films": MovieType.feature,
-					}}
-				/>
-			</details>
-		</>
-	)}
+	<details>
+		<summary>Advanced Options</summary>
+		<div class="options">
+			<CombineOptions
+				legend="Combine lists"
+				name={key.intersect}
+				value={query.intersect}
+			/>
+			<FilmOptions excluded={query.ignore}/>
+		</div>
+	</details>
 </form>
 
 <style>
@@ -68,12 +53,31 @@ const showAdvancedOptions = false
 		justify-content: center;
 	}
 
-	br
+	.options
 	{
-		/* the <br> here is just to signal to non-css browsers
-		 * that the sections should be broken up
-		 */
-		display: none;
+		overflow: hidden;
+	}
+
+	/* Keep the landing page's footer clearance inside the expanding row. */
+	:global(body:not(.loaded)) .options::after
+	{
+		content: '';
+		display: block;
+		height: 70px;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		details::details-content
+		{
+			display: grid;
+			grid-template-rows: 0fr;
+			transition: grid-template-rows 180ms ease, content-visibility 180ms allow-discrete;
+		}
+
+		details[open]::details-content
+		{
+			grid-template-rows: 1fr;
+		}
 	}
 
 	summary
