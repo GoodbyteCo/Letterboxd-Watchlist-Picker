@@ -5,25 +5,6 @@ import {filmDetails} from './film-details.ts'
 import {readHtml, SearchError} from './letterboxd-requests.ts'
 import * as cheerio from 'cheerio/slim'
 
-export async function fetchFilm(query: Query): Promise<Result> {
-	const base = 'https://watchlistpicker.com/api'
-	const userParam = `?users=${query.lists.join('&users=')}`
-	const intersectParam = (query.intersect) ? '&intersect=true' : ''
-	const ignoreParam = (query.ignore.length > 0)
-		? `&ignore=${query.ignore.join(',')}`
-		: ''
-
-	const apiUrl = `${base}${userParam}${intersectParam}${ignoreParam}`
-	return fetch(apiUrl)
-		.then(res => res.json())
-		.then(result => ({
-			status: 'success',
-			title: result['film_name'],
-			url: result['slug'],
-			img: result['image_url'],
-		}))
-}
-
 const origin = 'https://letterboxd.com'
 
 interface Film {
@@ -94,7 +75,7 @@ export async function findFilm(query: Query): Promise<Result> {
 		if (skipFeatures && !(minutes > 0 && minutes < 60)) {
 			return
 		}
-		return toResult(film, poster)
+		return toResult(film, poster, skipShorts || skipFeatures ? minutes : undefined)
 	}
 
 	try {
@@ -365,10 +346,11 @@ function extractFilms($: cheerio.CheerioAPI): Film[] {
 	return films
 }
 
-function toResult({title, slug, id}: Film, poster?: string): Result {
+function toResult({title, slug, id}: Film, poster?: string, minutes?: number): Result {
 	const lookup = `/poster/${slug}`
 	return {
 		status: 'success',
+		...(minutes !== undefined && {minutes}),
 		title,
 		url: `${origin}/film/${slug}/`,
 		posterLookup: poster ?? lookup,

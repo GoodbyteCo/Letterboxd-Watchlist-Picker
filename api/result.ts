@@ -7,6 +7,7 @@ interface MovieResult {
 	url: string
 	img: string
 	posterLookup?: string
+	minutes?: number
 }
 
 interface NoResult {
