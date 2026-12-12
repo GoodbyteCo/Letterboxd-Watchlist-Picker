@@ -14,7 +14,7 @@ function explanation(reason: NoResultReason) {
 			No film appears on every list. Try Union or remove a list.
 		`
 		case NoResultReason.CONFLICTING_FILTERS: return `
-			You excluded both short and feature-length films. Uncheck one in Advanced Options.
+			No films can match. Select short films or feature-length films in Advanced Options.
 		`
 		case NoResultReason.SEARCH_LIMIT: return `
 			We couldn't finish checking every film. Try again for a different sample,

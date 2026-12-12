@@ -35,6 +35,7 @@ export const key = {
 	lists: 'u',
 	intersect: 'i',
 	ignore: 'ignore',
+	include: 'include',
 	no_javascript: 'nojs',
 }
 
@@ -48,10 +49,17 @@ export async function readQuery(request: Request): Promise<Query> {
 	return parseRequest(url)
 }
 
+// Native forms submit the checked choices. The empty marker distinguishes
+// clearing every checkbox from an older bookmark without an include field.
+export function exclusionsFor(included: string[]): MovieType[] {
+	return Object.values(MovieType).filter(type => !included.includes(type))
+}
+
 export function parseRequest(url: URL): Query {
+	const included = url.searchParams.getAll(key.include)
 	const request = {
 		lists: getAllParams(url, key.lists, NO_OP),
-		ignore: getAllParams(url, key.ignore, movieTypeFromString),
+		ignore: included.length ? exclusionsFor(included) : getAllParams(url, key.ignore, movieTypeFromString),
 		intersect: ['true', '1'].includes(url.searchParams.get(key.intersect) ?? ''),
 		no_javascript: !!url.searchParams.get(key.no_javascript),
 	}

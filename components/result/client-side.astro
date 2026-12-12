@@ -111,6 +111,11 @@ const hasSearch = Astro.props.query.lists.length > 0
 		params.delete(key.no_javascript)
 		if (!params.get(key.lists)?.trim()) return
 		event.preventDefault()
+		if (!form.querySelector('input[data-length]:checked')) {
+			form.querySelector('details').open = true
+			form.querySelector('input[data-length]').focus()
+			return
+		}
 		const search = `?${params}`
 		if (location.search !== search) history.pushState(null, '', search)
 		form.querySelector('details').open = false

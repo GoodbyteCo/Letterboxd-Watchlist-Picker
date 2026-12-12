@@ -1,10 +1,9 @@
 ---
 import ScreenreaderOnly from '../screenreader-only.astro'
-import CheckboxGroup from './checkbox-group.astro'
+import FilmOptions from './film-options.astro'
 import CombineOptions from './combine-options.astro'
 import NoJavascriptToggle from './no-javascript-toggle.astro'
 import {key, Query} from '../../api/query'
-import {MovieType} from '../../api/movie-types'
 
 interface Props {
 	query: Query
@@ -39,18 +38,7 @@ const {query} = Astro.props
 			name={key.intersect}
 			value={query.intersect}
 		/>
-		<CheckboxGroup
-			legend="Exclude"
-			name={key.ignore}
-			selected={query.ignore}
-			options={{
-				"Unreleased films": MovieType.unreleased,
-				"Short films": MovieType.shorts,
-				"Feature-length films": MovieType.feature,
-			}}
-		>
-			Short films run under 60 minutes.
-		</CheckboxGroup>
+		<FilmOptions excluded={query.ignore}/>
 	</details>
 </form>
 
@@ -61,6 +49,12 @@ const {query} = Astro.props
 		flex-direction: row;
 		align-items: center;
 		justify-content: center;
+	}
+
+	/* Leave room for the landing page and footer offsets on short screens. */
+	:global(body:not(.loaded)) details[open]
+	{
+		padding-bottom: 70px;
 	}
 
 	summary

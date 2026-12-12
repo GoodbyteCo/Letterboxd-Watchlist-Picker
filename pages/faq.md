@@ -16,16 +16,16 @@ public, make sure your username is spelt correctly and that there are films in y
 watchlist.
 
 #### Can I filter films by length or release date?
-Open **Advanced Options** and select the kinds of films to **Exclude**.
+Open **Advanced Options** and check the kinds of films to **Include**.
+All three options start checked. Keep at least one film length selected.
 
-- Choose **Short films** to keep films that run at least 60 minutes.
-- Choose **Feature-length films** to keep films under 60 minutes.
-- Choose **Unreleased films** to skip future and undated films. For films from
+- **Short films** run under 60 minutes.
+- **Feature-length films** run 60 minutes or longer.
+- Uncheck **Unreleased films** to skip future and undated films. For films from
   this year, the picker looks for a release on or before today anywhere in the
   world, including festival screenings.
 
-A length filter skips films without a known runtime. You can combine either
-length filter with the release filter.
+Choosing just one length skips films without a known runtime.
 
 #### How do I get a film from a list?
 Enter the username of the list creator, followed by a <kbd>/</kbd> and the list

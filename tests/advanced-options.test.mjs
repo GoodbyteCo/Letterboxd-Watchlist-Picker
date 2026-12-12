@@ -275,3 +275,23 @@ test('fast form submissions, bookmarked searches and the original JSON API agree
 	assert.deepEqual(await submit(url.searchParams), query)
 	assert.deepEqual(await submit(JSON.stringify(query)), query)
 })
+
+test('Include checkboxes preserve default picks and map to existing exclusion bookmarks', t => {
+	t.mock.method(console, 'log', () => {})
+	const filters = search => parseRequest(new URL('https://example.org/?u=a&' + search)).ignore
+	assert.deepEqual(filters('include=&include=shorts&include=feature&include=unreleased'), [])
+	assert.deepEqual(filters('include=&include=shorts&include=feature'), ['unreleased'])
+	assert.deepEqual(filters('include=&include=feature'), filters('ignore=unreleased&ignore=shorts'))
+	assert.deepEqual(filters('include=&include=shorts&include=unreleased'), filters('ignore=feature'))
+	assert.deepEqual(filters(''), [])
+})
+
+test('clearing both lengths leaves no eligible films, even with unreleased films included', async t => {
+	t.mock.method(console, 'log', () => {})
+	const paths = mockPages(t, {})
+	for (const params of ['include=', 'include=&include=unreleased']) {
+		const query = parseRequest(new URL('https://example.org/?u=a&nojs=true&' + params))
+		assert.equal((await findFilm(query)).status, NoResultReason.CONFLICTING_FILTERS)
+	}
+	assert.equal(paths.length, 0)
+})
