@@ -181,3 +181,88 @@ test('bookmarks preserve list delimiters, repeated filters and legacy ignore=tru
 	assert.deepEqual(query, {lists: ['a','b','p/list/f','z'], intersect: true, ignore: ['unreleased','shorts'], no_javascript: true})
 	for (const i of ['false', '', '0']) assert.equal(parseRequest(new URL('https://example.org/?i=' + i)).intersect, false)
 })
+
+const numberedGrid = (slug, pages) =>
+	grid([slug], pages) + `<div class="js-watchlist-content" data-num-entries="${pages}"></div>`
+
+test('repeat intersections can skip page one but always load current film links', async t => {
+	const pages = {
+		'/warm-a/watchlist/': numberedGrid('first-a', 2),
+		'/warm-b/watchlist/': numberedGrid('first-b', 2),
+		'/warm-a/watchlist/page/2/': grid(['old'], 2),
+		'/warm-b/watchlist/page/2/': grid(['old'], 2),
+	}
+	const paths = mockPages(t, pages, 0.9)
+	const pick = () => search(['warm-a', 'warm-b'], true)
+	assert.equal((await pick()).url, 'https://letterboxd.com/film/old/')
+	assert.equal(paths.length, 4)
+	paths.length = 0
+	const last = grid(['new'], 2).replace('<a>2</a>', '<span>2</span>')
+	pages['/warm-a/watchlist/page/2/'] = last
+	pages['/warm-b/watchlist/page/2/'] = last
+	assert.equal((await pick()).url, 'https://letterboxd.com/film/new/')
+	assert.deepEqual(paths, ['/warm-a/watchlist/page/2/', '/warm-b/watchlist/page/2/'])
+
+	// A complete search must still wrap to page one on a warm server.
+	pages['/warm-b/watchlist/page/2/'] = grid(['other'], 2)
+	pages['/warm-a/watchlist/'] = numberedGrid('first-b', 2)
+	assert.equal((await pick()).url, 'https://letterboxd.com/film/first-b/')
+	assert.equal(paths.length, 6)
+})
+
+test('stale page counts recover from a deleted page and a growing list', async t => {
+	t.mock.method(console, 'error', () => {})
+	const pages = {
+		'/changing/watchlist/': numberedGrid('first', 2),
+		'/changing/watchlist/page/2/': grid(['second'], 2),
+	}
+	mockPages(t, pages, 0.9)
+	const pick = () => search(['changing'])
+	assert.equal((await pick()).url, 'https://letterboxd.com/film/second/')
+	pages['/changing/watchlist/'] = numberedGrid('first', 3)
+	pages['/changing/watchlist/page/2/'] = grid(['second'], 3)
+	pages['/changing/watchlist/page/3/'] = grid(['third'], 3)
+	assert.equal((await pick()).url, 'https://letterboxd.com/film/third/')
+	pages['/changing/watchlist/page/3/'] = 404
+	pages['/changing/watchlist/'] = grid(['remaining'])
+	assert.equal((await pick()).url, 'https://letterboxd.com/film/remaining/')
+})
+
+test('pagination hints expire and never hide upstream access errors', async t => {
+	t.mock.method(console, 'error', () => {})
+	let now = Date.now()
+	t.mock.method(Date, 'now', () => now)
+	const pages = {
+		'/expire/watchlist/': numberedGrid('first', 2),
+		'/expire/watchlist/page/2/': grid(['second'], 2),
+	}
+	const paths = mockPages(t, pages, 0.9)
+	await search(['expire'])
+	pages['/expire/watchlist/page/2/'] = 403
+	assert.equal((await search(['expire'])).status, NoResultReason.ACCESS_DENIED)
+	assert.equal(paths.length, 3)
+	now += 61_000
+	pages['/expire/watchlist/'] = grid(['only'])
+	assert.equal((await search(['expire'])).url, 'https://letterboxd.com/film/only/')
+	assert.equal(paths.at(-1), '/expire/watchlist/')
+})
+
+test('sparse intersections use spare slots and keep earlier matches ahead of speculative pages', async t => {
+	t.mock.method(Math, 'random', () => 0)
+	t.mock.method(console, 'error', () => {})
+	let active = 0
+	let peak = 0
+	const paths = new Set()
+	t.mock.method(globalThis, 'fetch', async url => {
+		const page = Number(url.pathname.match(/page\/(\d+)/)?.[1] ?? 1)
+		paths.add(url.pathname)
+		peak = Math.max(peak, ++active)
+		await new Promise(resolve => setImmediate(resolve))
+		active--
+		if (page === 5) return new Response('', {status: 503})
+		return new Response(grid([page === 4 ? 'match' : url.pathname.split('/')[1]], 6))
+	})
+	assert.equal((await search(['left', 'right'], true)).url, 'https://letterboxd.com/film/match/')
+	assert.equal(peak, 4)
+	assert.equal(paths.size, 10)
+})

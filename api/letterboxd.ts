@@ -2,7 +2,7 @@ import type {Query} from './query'
 import {NoResultReason, type Result} from './result.ts'
 import {MovieType} from './movie-types.ts'
 import {filmDetails} from './film-details.ts'
-import * as cheerio from 'cheerio'
+import * as cheerio from 'cheerio/slim'
 
 export async function fetchFilm(query: Query): Promise<Result> {
 	const base = 'https://watchlistpicker.com/api'
@@ -118,6 +118,75 @@ export async function findFilm(query: Query): Promise<Result> {
 	}
 }
 
+interface Source {
+	url: string
+	seen: Set<string>
+	first?: Film[]
+	start: number
+	pages: number
+}
+
+type ReadPage = (url: string) => Promise<cheerio.CheerioAPI>
+
+// Keep only page counts and weights on a warm server. Always fetch the films
+// from Letterboxd, even when someone repeats the same search immediately.
+const pagination = new Map<string, {weight: number, expires: number}>()
+const maxHints = 256
+const hintLifetime = 60_000
+
+async function startSource(source: Source, read: ReadPage) {
+	const {url} = source
+	const hint = pagination.get(url)
+	const start = hint && hint.expires > Date.now() ? pickPage(hint.weight) : undefined
+	if (hint && start && start > 1) {
+		// A list may have shrunk or grown. Fall back to page one when the
+		// hinted page no longer exists or reports different pagination.
+		const selected = await read(`${url}page/${start}/`).catch(error => {
+			if (!(error instanceof SearchError && error.reason === NoResultReason.UNKNOWN)) throw error
+		})
+		if (selected && pageCount(selected) === Math.ceil(hint.weight)) {
+			source.start = start
+			source.pages = Math.ceil(hint.weight)
+			return extractFilms(selected)
+		}
+	}
+
+	const first = await read(url)
+	source.first = extractFilms(first)
+	source.pages = pageCount(first)
+	pagination.delete(url)
+	if (source.pages === 1) return source.first
+
+	const weight = pageWeight(first, source.pages)
+	if (weight) {
+		if (pagination.size >= maxHints) pagination.delete(pagination.keys().next().value!)
+		pagination.set(url, {weight, expires: Date.now() + hintLifetime})
+	}
+	source.start = start === 1 ? 1 : pickPage(weight ?? source.pages)
+	if (source.start === 1) return source.first
+	return extractFilms(await read(`${url}page/${source.start}/`))
+}
+
+async function readSource(source: Source, round: number, read: ReadPage) {
+	if (round === 0) return startSource(source, read)
+	const page = (source.start - 1 + round) % source.pages + 1
+	if (page === 1 && source.first) return source.first
+	return extractFilms(await read(page === 1 ? source.url : `${source.url}page/${page}/`))
+}
+
+async function readRound(sources: Source[], round: number, read: ReadPage) {
+	const pages = []
+	for (let i = 0; i < sources.length; i += concurrency) {
+		const batch = sources.slice(i, i + concurrency)
+		const results = await Promise.allSettled(batch.map(source => readSource(source, round, read)))
+		for (const [index, result] of results.entries()) {
+			if (result.status === 'rejected') throw result.reason
+			pages.push({source: batch[index], films: result.value})
+		}
+	}
+	return pages
+}
+
 // Read one randomly chosen page from each source, then wrap around without
 // repeating requests. Count a slug at most once per list, even across pages.
 async function* candidatePages(urls: string[], intersect: boolean, signal: AbortSignal) {
@@ -125,32 +194,30 @@ async function* candidatePages(urls: string[], intersect: boolean, signal: Abort
 	let tried = 0
 	const counts = new Map<string, number>()
 	const required = intersect ? urls.length : 1
-	const sources = urls.map(url => ({
-		url, seen: new Set<string>(), first: [] as Film[], start: 1, pages: 1,
-	}))
+	const sources: Source[] = urls.map(url => ({url, seen: new Set(), start: 1, pages: 1}))
 
 	async function read(url: string) {
 		if (++pagesRead > maxPages) throw new SearchError(NoResultReason.SEARCH_LIMIT)
 		return fetchPage(new URL(url), signal)
 	}
 
-	for (let round = 0; ; round++) {
+	let round = 0
+	while (true) {
 		const active = sources.filter(source => round < source.pages)
 		if (!active.length) return
-		const candidates: Film[] = []
-		for (let i = 0; i < active.length; i += concurrency) {
-			const pages = await Promise.all(active.slice(i, i + concurrency).map(async source => {
-				if (round === 0) {
-					const first = await read(source.url)
-					source.first = extractFilms(first)
-					source.pages = pageCount(first)
-					source.start = pickPage(first, source.pages)
-				}
-				const page = (source.start - 1 + round) % source.pages + 1
-				const films = page === 1 ? source.first : extractFilms(await read(`${source.url}page/${page}/`))
-				return {source, films}
-			}))
-			for (const {source, films} of pages) {
+
+		// Start conservatively. After three misses, use spare slots for later
+		// rounds. Evaluate them in order so extra pages can't change a pick.
+		const width = required > 1 && round >= 3 ? Math.max(1, Math.floor(concurrency / active.length)) : 1
+		const rounds = Array.from({length: width}, (_, offset) => {
+			const step = round + offset
+			return readRound(active.filter(source => step < source.pages), step, read)
+		})
+		for (const result of await Promise.allSettled(rounds)) {
+			if (result.status === 'rejected') throw result.reason
+			if (!result.value.length) return
+			const candidates: Film[] = []
+			for (const {source, films} of result.value) {
 				for (const film of films) {
 					if (source.seen.has(film.slug)) continue
 					source.seen.add(film.slug)
@@ -159,12 +226,13 @@ async function* candidatePages(urls: string[], intersect: boolean, signal: Abort
 					if (count === required) candidates.push(film)
 				}
 			}
+			round++
+			tried += candidates.length
+			if (candidates.length) yield candidates
+			// Once every film in a complete source has been tried, other pages
+			// cannot contribute another match. This includes empty watchlists.
+			if (intersect && sources.some(source => source.pages <= round && source.seen.size === tried)) return
 		}
-		tried += candidates.length
-		if (candidates.length) yield candidates
-		// Once every film in a complete source has been tried, other pages
-		// cannot contribute another match. This includes empty watchlists.
-		if (intersect && sources.some(source => source.pages <= round + 1 && source.seen.size === tried)) return
 	}
 }
 
@@ -191,21 +259,20 @@ async function fetchPage(url: URL, signal: AbortSignal): Promise<cheerio.Cheerio
 // Use ordinary list pages. Letterboxd excludes sorted /by/ paths in robots.txt.
 // Weight the last page by its actual size when the total is available.
 function pageCount($: cheerio.CheerioAPI): number {
-	const last = Number($('.paginate-page a').last().text().trim())
+	const last = Number($('.paginate-page').last().text().trim())
 	return Number.isSafeInteger(last) && last > 1 ? last : 1
 }
 
-function pickPage($: cheerio.CheerioAPI, last: number): number {
-	if (last === 1) return 1
-
+function pageWeight($: cheerio.CheerioAPI, last: number): number | undefined {
 	const size = $(containersSelector).find('li').length
 	const description = $('meta[name="description"]').attr('content')
 	const total = Number($('.js-watchlist-content').attr('data-num-entries')
 		?? description?.match(/^A list of ([\d,]+) films/)?.[1].replaceAll(',', ''))
-	if (size && Math.ceil(total / size) === last) {
-		return Math.floor(Math.random() * total / size) + 1
-	}
-	return Math.floor(Math.random() * last) + 1
+	if (size && Math.ceil(total / size) === last) return total / size
+}
+
+function pickPage(weight: number): number {
+	return Math.floor(Math.random() * weight) + 1
 }
 
 function listUrl(list: string): URL | undefined {
