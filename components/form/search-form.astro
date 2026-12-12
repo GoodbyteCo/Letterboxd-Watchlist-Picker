@@ -33,12 +33,14 @@ const {query} = Astro.props
 	<NoJavascriptToggle name={key.no_javascript}/>
 	<details>
 		<summary>Advanced Options</summary>
-		<CombineOptions
-			legend="Combine lists"
-			name={key.intersect}
-			value={query.intersect}
-		/>
-		<FilmOptions excluded={query.ignore}/>
+		<div class="options">
+			<CombineOptions
+				legend="Combine lists"
+				name={key.intersect}
+				value={query.intersect}
+			/>
+			<FilmOptions excluded={query.ignore}/>
+		</div>
 	</details>
 </form>
 
@@ -51,10 +53,31 @@ const {query} = Astro.props
 		justify-content: center;
 	}
 
-	/* Leave room for the landing page and footer offsets on short screens. */
-	:global(body:not(.loaded)) details[open]
+	.options
 	{
-		padding-bottom: 70px;
+		overflow: hidden;
+	}
+
+	/* Keep the landing page's footer clearance inside the expanding row. */
+	:global(body:not(.loaded)) .options::after
+	{
+		content: '';
+		display: block;
+		height: 70px;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		details::details-content
+		{
+			display: grid;
+			grid-template-rows: 0fr;
+			transition: grid-template-rows 180ms ease, content-visibility 180ms allow-discrete;
+		}
+
+		details[open]::details-content
+		{
+			grid-template-rows: 1fr;
+		}
 	}
 
 	summary
