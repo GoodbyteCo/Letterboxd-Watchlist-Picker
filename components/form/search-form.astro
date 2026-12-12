@@ -32,7 +32,7 @@ const {query} = Astro.props
 		<input type="submit" value="Submit">
 	</section>
 	<NoJavascriptToggle name={key.no_javascript}/>
-	<details open={query.intersect || query.ignore.length > 0}>
+	<details>
 		<summary>Advanced Options</summary>
 		<CombineOptions
 			legend="Combine lists"

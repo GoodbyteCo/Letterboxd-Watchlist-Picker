@@ -113,7 +113,7 @@ const hasSearch = Astro.props.query.lists.length > 0
 		event.preventDefault()
 		const search = `?${params}`
 		if (location.search !== search) history.pushState(null, '', search)
-		form.querySelector('details').open = Boolean(params.get(key.intersect) || params.has(key.ignore))
+		form.querySelector('details').open = false
 		pick(params)
 	})
 	window.addEventListener('popstate', () => location.reload())
