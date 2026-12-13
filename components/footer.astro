@@ -16,74 +16,57 @@
 <style>
 	footer
 	{
-		text-align: center;
-		margin: 0 auto;
-		transform: translateY(-20px);
-		
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: center;
+		gap: 12px;
+		padding-bottom: 20px;
+
 		font-size: 12px;
 		letter-spacing: 0.03em;
 	}
 
 	a.support
 	{
-		display: inline-block;
+		display: none;
 		padding: 0.3em 0.5em;
-		box-sizing: border-box;
-		overflow: hidden;
-		height: 2.4em;
 
 		border: 3px solid var(--tertiary);
 		border-radius: 4px;
 
-		color: var(--primary);
-		text-align: center;
+		color: var(--foreground);
 		text-transform: uppercase;
 		font-weight: 900;
 		text-decoration: none;
 		white-space: nowrap;
 
-		/* only show the support link after we've delivered them a result */
-		width: 0px;
-		opacity: 0;
-		margin-right: 0px;
-		pointer-events: none;
-
-		transition:
-			opacity 0.8s ease,
-			width 0.8s ease-in,
-			margin 0.8s ease-in;
+		transition: opacity 0.3s ease;
 	}
-	
-	.done a.support,
-	a.support:focus
+
+	/* Only a successful pick renders .result, with or without JavaScript. */
+	:global(body:has(main .result)) a.support
 	{
-		width: auto;
-		opacity: 1;
-		margin-right: 28px;
-		pointer-events: all;
+		display: inline-block;
 
-		transition:
-			opacity 0.6s ease,
-			width 0.6s ease-out,
-			margin 0.6s ease-out;
+		@starting-style
+		{
+			opacity: 0;
+		}
 	}
-
 
 	a.support:hover,
 	a.support:focus
 	{
 		background: var(--primary);
 		border-color: var(--primary);
-		color: var(--background);
+		color: var(--black);
 	}
 
 	p
 	{
 		margin: 0;
-		display: inline-block;
 		opacity: 0.6;
-
-		transform: translateX(-18px) translateY(-10px);
 	}
 
 	p a
