@@ -24,6 +24,7 @@ const props = Astro.props
 				value=""
 				checked={!props.value}
 				id="union-option"
+				aria-describedby="union-description"
 			>
 			<label for="union-option">
 				<CombineIcon type="union"/>
@@ -35,13 +36,17 @@ const props = Astro.props
 				value="true"
 				checked={props.value}
 				id="intersect-option"
+				aria-describedby="intersection-description"
 			>
 			<label for="intersect-option">
 				<CombineIcon type="intersection"/>
 				Intersection
 			</label>
 		</div>
-		<small>Union picks from any list. Intersection picks only films on every list.</small>
+		<small>
+			<span id="union-description">Union picks from any list.</span>
+			<span id="intersection-description">Intersection picks only films on every list.</span>
+		</small>
 	</fieldset>
 </div>
 
