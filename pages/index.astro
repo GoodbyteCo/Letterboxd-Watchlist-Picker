@@ -16,7 +16,7 @@ const darkmode = (cookie?.value == 'true')
 
 <Base darkmode={darkmode}>
 	<header>
-		<Logo/>
+		<h1><Logo/></h1>
 		<DarkmodeSwitch darkmode={darkmode}/>
 	</header>
 	<main>
@@ -31,6 +31,12 @@ const darkmode = (cookie?.value == 'true')
 </Base>
 
 <style>
+	h1
+	{
+		margin: 0;
+		font: inherit;
+	}
+
 	main 
 	{
 		/* take up ~full screen height */
