@@ -10,10 +10,10 @@
 [[Credits](#credits)]
 
 A simple website that gives you a random film off your watchlist (or any list).
-The site is built with Astro and deployed at
-[watchlistpicker.com](https://watchlistpicker.com) via Vercel. See also, the
-[Watchlist Picker backend](https://github.com/GoodbyteCo/Watchlist-Picker-Backend)
-and [CLI version](https://github.com/HoloPollock/watchlist-picker).
+Astro serves the website and its [JSON API](pages/api.ts) together at
+[watchlistpicker.com](https://watchlistpicker.com) via Vercel.
+Both use the same [TypeScript scraper](lib/letterboxd.ts).
+See also the [CLI version](https://github.com/HoloPollock/watchlist-picker).
 
 ## Frequently asked questions
 
