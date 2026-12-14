@@ -114,8 +114,14 @@ A site-wide cap would require shared state across instances.
 
 ## Building locally
 
-Run `pnpm install` and `pnpm dev` to serve the site and the API together.
-Run `pnpm test` to exercise the scraper against simulated responses.
+Install [Bun](https://bun.com/docs/installation) and the latest Node.js 22 or 24
+release. Bun manages dependencies and runs the project scripts. Astro and the
+test suite use Node.js.
+
+- `bun install` installs dependencies.
+- `bun run dev` serves the site and the API together.
+- `bun run test` runs the Node.js tests against simulated Letterboxd responses.
+- `bun run build` builds the site for Vercel.
 
 ## Credits
 

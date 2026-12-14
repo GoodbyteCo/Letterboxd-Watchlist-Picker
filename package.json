@@ -1,0 +1,17 @@
+{
+	"name": "@goodbyteco/watchlist-picker",
+	"version": "2.0.0",
+	"private": true,
+	"type": "module",
+	"packageManager": "bun@1.4.5",
+	"scripts": {
+		"dev": "astro dev",
+		"build": "astro build",
+		"test": "node --experimental-transform-types --test tests/*.test.mjs"
+	},
+	"dependencies": {
+		"@astrojs/vercel": "^9.0.0",
+		"astro": "^5.12.8",
+		"cheerio": "^1.1.2"
+	}
+}
