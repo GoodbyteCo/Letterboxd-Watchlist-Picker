@@ -12,15 +12,17 @@ interface Props {
 const {query} = Astro.props
 ---
 
-<form>
+<!-- Native submissions jump to the result after a full page load. -->
+<form action="#pick" aria-label="Pick a film">
 	<section>
 		<label>
 			<ScreenreaderOnly>
-				Username(s):
+				Letterboxd usernames or public lists
 			</ScreenreaderOnly>
 			<input
 				name={key.lists}
 				type="text"
+				aria-describedby="list-format"
 				placeholder="ex: holopollock, qjack"
 				spellcheck="false"
 				value={query.lists.join(', ')}
@@ -28,6 +30,10 @@ const {query} = Astro.props
 				required
 			/>
 		</label>
+		<span id="list-format" hidden>
+			Separate entries with spaces. For a public list, enter the username,
+			a slash, then the list title with hyphens.
+		</span>
 		<input type="submit" value="Submit">
 	</section>
 	<NoJavascriptToggle name={key.no_javascript}/>
@@ -95,7 +101,7 @@ const {query} = Astro.props
 	summary:hover
 	{
 		opacity: 1;
-		color: var(--primary);
+		color: var(--link-hover);
 		text-decoration: underline;
 	}
 
@@ -105,7 +111,6 @@ const {query} = Astro.props
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
 		border: 0;
-		outline: none;
 		
 		line-height: 2.8rem;
 		padding: 0 1rem;
@@ -124,14 +129,15 @@ const {query} = Astro.props
 		&:active,
 		&:focus
 		{
-			box-shadow: inset 0 0 0 3px var(--primary);
+			outline: 3px solid #006798;
+			outline-offset: -3px;
 		}
 	}
 
 	input[type="submit"]
 	{
 		color: var(--white);
-		background: var(--secondary);
+		background: var(--submit-background, var(--secondary));
 		border-radius: 0 4px 4px 0;
 		
 		font-size: 0.8rem;
@@ -146,13 +152,14 @@ const {query} = Astro.props
 		&:focus-visible
 		{
 			background: var(--primary);
+			color: var(--black);
 			transition: none;
 		}
 	}
 
 	:global(body.dark) input[type="submit"] 
 	{
-		background: var(--tertiary);
+		--submit-background: var(--tertiary);
 	}
 
 	::placeholder

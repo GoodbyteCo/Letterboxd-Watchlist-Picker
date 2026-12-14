@@ -12,7 +12,7 @@ interface Props {
 const result = await findFilm(Astro.props.query)
 ---
 
-<section>
+<section id="pick">
 	{(isNoResult(result))
 		? <NoResults reason={result.status}/>
 		: <FilmResult

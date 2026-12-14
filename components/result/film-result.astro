@@ -12,75 +12,77 @@ const {title, url, img, posterLookup, noJS} = Astro.props
 const src = noJS && posterLookup ? posterLookup : img
 ---
 
-<div class="result">
+<h2 class="result">
 	<a class="poster" href={url}>
 		<img src={src} data-retry={src !== posterLookup ? posterLookup : undefined}
-			width="230" height="345" alt={`Film poster for ${title}`} decoding="async"/>
+			width="230" height="345" alt="" decoding="async"/>
+		<span>
+			<span aria-hidden="true">You should watch</span>
+			<b>{title}</b>
+		</span>
 	</a>
-	<p>
-		You should watch <a href={url}><b>{title}</b></a>
-	</p>
-</div>
+</h2>
 
 <style>
-	a.poster
+	h2
 	{
-		display: block;
-		width: 230px;
-		height: 345px;
-		border-radius: 4px;
-		margin: auto;
-
-		background-color: var(--off-white);
-		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 2px 1px rgb(0 0 0 / 5%);
-		transition: background-color ease-in-out 0.25s;
-
-		&:hover,
-		&:focus
-		{
-			outline: 3px solid var(--primary);
-			outline-offset: -3px;
-		}
+		font: inherit;
+		max-width: 60ch;
+		margin: 0 auto;
 	}
 
-	:global(body.dark) a.poster
+	a.poster
+	{
+		display: inline-flex;
+		max-width: 100%;
+		flex-direction: column;
+		align-items: center;
+		gap: 30px;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	img
+	{
+		border-radius: 4px;
+		object-fit: cover;
+		background-color: var(--off-white);
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 2px 1px rgb(0 0 0 / 5%);
+		transition: opacity 180ms ease-out;
+	}
+
+	:global(body.dark) img
 	{
 		background-color: #202931;
 	}
 
-	.poster img
-	{
-		display: block;
-		border-radius: inherit;
-		object-fit: cover;
-		transition: opacity 180ms ease-out;
-	}
-
-	.poster img[data-loading]
+	img[data-loading]
 	{
 		opacity: 0;
 	}
 
-	p
+	.poster > span
 	{
-		text-align: center;
-		max-width: 60ch;
 		padding: 0 2rem;
-		margin: 30px auto;
 	}
 
-	p > a
+	b
 	{
 		display: block;
-		color: var(--foreground);
 		font-size: 1.5rem;
-		font-weight: bold;
-		margin: 10px auto;
+		text-decoration: underline;
+		margin-top: 10px;
+		overflow-wrap: anywhere;
+	}
 
-		&:hover,
-		&:focus
-		{
-			color: var(--primary);
-		}
+	a:is(:hover, :focus-visible) img
+	{
+		outline: 3px solid var(--primary);
+		outline-offset: -3px;
+	}
+
+	a:is(:hover, :focus-visible) b
+	{
+		color: var(--link-hover);
 	}
 </style>

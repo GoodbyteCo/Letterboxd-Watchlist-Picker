@@ -1,5 +1,6 @@
 ---
 layout: '../components/static-layout.astro'
+title: Frequently asked questions | Letterboxd Watchlist Picker
 ---
 
 # Frequently asked questions
@@ -7,15 +8,15 @@ layout: '../components/static-layout.astro'
 If you have a question that isn't listed below, send us an email at
 [support@goodbyte.ca](mailto:support@goodbyte.ca).
 
-#### How do I get a film?
+## How do I get a film?
 Enter your Letterboxd username and choose **Submit**.
 
-#### Why does it say nothing found?
+## Why does it say nothing found?
 If your account is set to private, your watchlist cannot be read. If your account is
 public, make sure your username is spelt correctly and that there are films in your
 watchlist.
 
-#### Can I filter films by length or release date?
+## Can I filter films by length or release date?
 Open **Advanced Options** and check the kinds of films to **Include**.
 All three options start checked. Keep at least one film length selected.
 
@@ -27,7 +28,7 @@ All three options start checked. Keep at least one film length selected.
 
 Choosing just one length skips films without a known runtime.
 
-#### How do I get a film from a list?
+## How do I get a film from a list?
 Enter the username of the list creator, followed by a <kbd>/</kbd> and the list
 title. For example, you would search through
 [this list](https://letterboxd.com/jack/list/its-someones-favorite-movie/), 
@@ -36,15 +37,15 @@ by entering: `jack/its-someones-favorite-movie`
 If you want to just copy the text straight out of the URL, `jack/list/its-someones-favorite-movie`
 will work too.
 
-#### Can I get a film from an actor's filmography?
+## Can I get a film from an actor's filmography?
 Yes, enter `actor` followed by a <kbd>/</kbd> then the actor's slug. So for example,
 if you wanted a Brad Pitt film, you would enter `actor/brad-pitt`.
 
-#### Can I get a film from an directors's filmography?
+## Can I get a film from a director’s filmography?
 Yes, enter `director` followed by a <kbd>/</kbd> then the director's slug. So for
 example, if you wanted a Miranda July film, you would enter `director/miranda-july`.
 	
-#### How do I search multiple lists at once?
+## How do I search multiple lists at once?
 Separate usernames and lists with spaces or commas. For example, enter
 `holopollock jack/its-someones-favorite-movie` to search a watchlist and a public list together.
 
@@ -52,27 +53,27 @@ Under **Advanced Options**, **Union** picks a film from any of the lists.
 Choose **Intersection** to pick a film that appears on every list.
 If no films overlap, try Union or remove a list.
 
-#### Why does it keep loading a new movie when I refresh the page?
+## Why does it keep loading a new movie when I refresh the page?
 The URL of the page contains your search criteria, so you can easily bookmark your
 searches or share with friends. To reset it, simply click on the logo.
 
-#### How do I turn on dark-mode?
+## How do I turn on dark-mode?
 Click on the toggle switch in the top right corner.
 
-#### How do I turn off dark-mode?
+## How do I turn off dark-mode?
 Click on the toggle switch in the top right corner.
 
-#### Why is the logo spinning?
+## Why is the logo spinning?
 It's like the Letterboxd logo, but a slot machine.
 
-#### Why is the loading bar stuck?
+## Why is the loading bar stuck?
 Checking several lists or looking up runtimes can take longer than a simple pick.
 If the picker stops before completing a search, try again to sample different pages
 or use fewer lists or filters.
 
-#### How can I support the site?
+## How can I support the site?
 If you wish to help cover operational costs, we have a [ko-fi](https://ko-fi.com/goodbyte).
 
-#### I'm having trouble using the site.
+## I'm having trouble using the site.
 If at any point you have issues using the website, please do not hesitate to contact
 us at [support@goodbyte.ca](mailto:support@goodbyte.ca).

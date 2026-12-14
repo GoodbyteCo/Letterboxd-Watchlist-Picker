@@ -1,4 +1,5 @@
 ---
+import ScreenreaderOnly from '../screenreader-only.astro'
 import {key, type Query} from '../../lib/query'
 
 interface Props {
@@ -8,7 +9,11 @@ interface Props {
 const hasSearch = Astro.props.query.lists.length > 0
 ---
 
-<section hidden={!hasSearch} aria-busy={hasSearch} aria-live="polite" id="results">
+<!-- Keep one live region mounted while the visible results are replaced. -->
+<ScreenreaderOnly>
+	<span id="pick-status" aria-live="polite" aria-atomic="true"></span>
+</ScreenreaderOnly>
+<section hidden={!hasSearch} aria-busy={hasSearch} id="results">
 	<noscript>
 		<div class="no-js-message">
 			<p>
@@ -67,6 +72,7 @@ const hasSearch = Astro.props.query.lists.length > 0
 
 	const form = document.querySelector('main form')
 	const target = document.getElementById('results')
+	const announcement = document.getElementById('pick-status')
 	const loading = document.getElementById('loading')
 	const failure = document.getElementById('request-error')
 	let current
@@ -79,6 +85,7 @@ const hasSearch = Astro.props.query.lists.length > 0
 		target.hidden = false
 		target.setAttribute('aria-busy', 'true')
 		target.replaceChildren(loading)
+		announcement.textContent = loading.querySelector('h2').textContent
 		document.body.classList.add('loading')
 		try {
 			const response = await fetch('/get-film', {
@@ -113,6 +120,8 @@ const hasSearch = Astro.props.query.lists.length > 0
 			if (current === controller) {
 				document.body.classList.replace('loading', 'loaded')
 				target.setAttribute('aria-busy', 'false')
+				// Announce the title or error once, without moving focus off the form.
+				announcement.textContent = target.innerText.trim().replace(/\s+/g, ' ')
 				current = undefined
 			}
 		}
