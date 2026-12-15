@@ -12,7 +12,7 @@
 A simple website that gives you a random film off your watchlist (or any list).
 Astro serves the website and its [JSON API](pages/api.ts) together at
 [watchlistpicker.com](https://watchlistpicker.com) via Vercel.
-Both use the same [TypeScript scraper](lib/letterboxd.ts).
+Both use the same [search code](lib/letterboxd.ts).
 See also the [CLI version](https://github.com/HoloPollock/watchlist-picker).
 
 ## Frequently asked questions
@@ -122,6 +122,19 @@ test suite use Node.js.
 - `bun run dev` serves the site and the API together.
 - `bun run test` runs the Node.js tests against simulated Letterboxd responses.
 - `bun run build` builds the site for Vercel.
+
+### Updating the Letterboxd parser
+
+Picker and [Intersector](https://github.com/GoodbyteCo/Intersector) share
+[`@goodbyteco/letterboxd`](https://github.com/GoodbyteCo/letterboxd) for reading
+list pages, film details and poster metadata. Picker handles requests,
+bookmarked queries, random selection and filters here. For example, `alex/films`
+still means the custom list named `films` in Picker.
+
+To upgrade, copy the built `.tgz` asset URL from a
+[GitHub release](https://github.com/GoodbyteCo/letterboxd/releases) and run
+`bun add <asset-url>`. Run the tests and build, then commit both `package.json`
+and `bun.lock`.
 
 ## Credits
 

@@ -6,6 +6,7 @@
       "name": "@goodbyteco/watchlist-picker",
       "dependencies": {
         "@astrojs/vercel": "^9.0.0",
+        "@goodbyteco/letterboxd": "https://github.com/GoodbyteCo/letterboxd/releases/download/v0.1.0/goodbyteco-letterboxd-0.1.0.tgz",
         "astro": "^5.12.8",
         "cheerio": "^1.1.2",
       },
@@ -90,6 +91,8 @@
     "@esbuild/win32-ia32": ["@esbuild/win32-ia32@0.25.11", "", { "os": "win32", "cpu": "ia32" }, "sha512-3ukss6gb9XZ8TlRyJlgLn17ecsK4NSQTmdIXRASVsiS2sQ6zPPZklNJT5GR5tE/MUarymmy8kCEf5xPCNCqVOA=="],
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.25.11", "", { "os": "win32", "cpu": "x64" }, "sha512-D7Hpz6A2L4hzsRpPaCYkQnGOotdUpDzSGRIv9I+1ITdHROSFUWW95ZPZWQmGka1Fg7W3zFJowyn9WGwMJ0+KPA=="],
+
+    "@goodbyteco/letterboxd": ["@goodbyteco/letterboxd@https://github.com/GoodbyteCo/letterboxd/releases/download/v0.1.0/goodbyteco-letterboxd-0.1.0.tgz", { "peerDependencies": { "cheerio": "^1.1.2" } }, "sha512-lUNdh0OX0UI4V3q8577LBhnBMm8eovmlMhvYZSaHdxH7VFRznEt7exJ7zZPI/ANYLLtzHBZ+XQCTVecFKgxurQ=="],
 
     "@img/colour": ["@img/colour@1.0.0", "", {}, "sha512-A5P/LfWGFSl6nsckYtjw9da+19jB8hkJ6ACTGcDfEJ0aE+l2n2El7dsVM7UVHZQ9s2lmYMWlrS21YLy2IR1LUw=="],
 

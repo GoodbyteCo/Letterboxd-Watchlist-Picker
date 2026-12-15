@@ -46,6 +46,15 @@ for (const list of ['jack/my-list', 'jack/list/my-list/']) {
 	})
 }
 
+test('alex/films remains a custom list and the film link wins over a stale slug', async t => {
+	const html = grid(`<div data-item-slug="film:32626" data-item-link="/film/ratcatcher/"
+		data-item-name="Ratcatcher" data-item-full-display-name="Ratcatcher (1999)"></div>`)
+	const {url, result} = await lookup(t, html, 'alex/films')
+	assert.equal(url, 'https://letterboxd.com/alex/list/films/')
+	assert.equal(result.url, 'https://letterboxd.com/film/ratcatcher/')
+	assert.equal(result.title, 'Ratcatcher (1999)')
+})
+
 for (const list of ['actor/brad-pitt', 'director/miranda-july']) {
 	test(`${list} uses the filmography path and accepts legacy poster ids`, async t => {
 		const {result, url} = await lookup(t, grid(poster('data-film-id="32626"')), list)
@@ -94,6 +103,14 @@ test('accepts a custom upload whose filename is unrelated to the slug', async t 
 	t.mock.method(globalThis, 'fetch', async () => new Response(filmPage(url)))
 	const response = await getPoster({params: {slug}})
 	assert.equal(response.headers.get('location'), url)
+})
+
+test('poster lookup uses only the Movie record for the requested film', async t => {
+	const unrelated = filmPage(image, 'https://letterboxd.com/film/ratcatcher/')
+	const unknown = filmPage(image, null)
+	t.mock.method(globalThis, 'fetch', async () => new Response(unknown + filmPage(published) + unrelated))
+	const response = await getPoster({params: {slug}})
+	assert.equal(response.headers.get('location'), published)
 })
 
 test('poster lookup rejects invalid film paths before making a request', async t => {
