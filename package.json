@@ -11,6 +11,7 @@
 	},
 	"dependencies": {
 		"@astrojs/vercel": "^9.0.0",
+		"@goodbyteco/letterboxd": "https://github.com/GoodbyteCo/letterboxd/releases/download/v0.1.0/goodbyteco-letterboxd-0.1.0.tgz",
 		"astro": "^5.12.8",
 		"cheerio": "^1.1.2"
 	},

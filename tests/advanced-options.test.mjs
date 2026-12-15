@@ -240,6 +240,20 @@ test('stale page counts recover from a deleted page and a growing list', async t
 	assert.equal((await pick()).url, 'https://letterboxd.com/film/remaining/')
 })
 
+test('a stale page hint falls back to page one before checking for readable entries', async t => {
+	const pages = {
+		'/shrinking/watchlist/': numberedGrid('first', 2),
+		'/shrinking/watchlist/page/2/': grid(['second'], 2),
+	}
+	const paths = mockPages(t, pages, 0.9)
+	assert.equal((await search(['shrinking'])).url, 'https://letterboxd.com/film/second/')
+	pages['/shrinking/watchlist/page/2/'] = '<p>Page no longer available</p>'
+	pages['/shrinking/watchlist/'] = grid(['remaining'])
+	paths.length = 0
+	assert.equal((await search(['shrinking'])).url, 'https://letterboxd.com/film/remaining/')
+	assert.deepEqual(paths, ['/shrinking/watchlist/page/2/', '/shrinking/watchlist/'])
+})
+
 test('pagination hints expire and never hide upstream access errors', async t => {
 	t.mock.method(console, 'error', () => {})
 	const pages = {
