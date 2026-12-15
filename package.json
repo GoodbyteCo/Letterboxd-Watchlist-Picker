@@ -13,5 +13,8 @@
 		"@astrojs/vercel": "^9.0.0",
 		"astro": "^5.12.8",
 		"cheerio": "^1.1.2"
+	},
+	"overrides": {
+		"vite": "6.4.6"
 	}
 }
